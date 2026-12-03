@@ -15,7 +15,7 @@
 import { Activity, Brain, Clock, ShieldAlert, UserRound, Repeat } from "lucide-preact";
 import type { AffectSnapshot } from "../hooks/useNpcSocket";
 import type { ConnectionState } from "../lib/ws";
-import type { Translate } from "../lib/i18n";
+import type { MessageKey, Translate } from "../lib/i18n";
 import {
   FAMILIARITY_WARY_THRESHOLD,
   PROMPT_DRIVE_COUNT,
@@ -28,6 +28,14 @@ import { useI18n } from "../hooks/useI18n";
 import { ConnectionStatus } from "./ConnectionStatus";
 import "../styles/components.css";
 import "../styles/status.css";
+
+const moduleHints = new Map<string, MessageKey>([
+  ["speech", "status.modules.hint.speech"],
+  ["vision", "status.modules.hint.vision"],
+  ["action", "status.modules.hint.action"],
+  ["scheduler", "status.modules.hint.scheduler"],
+  ["translation", "status.modules.hint.translation"],
+]);
 
 export interface StatusPanelProps {
   connectionState: ConnectionState;
@@ -277,12 +285,20 @@ export function StatusPanel({ connectionState, version, character, modules, affe
             <p class="status-modules-empty">{t("status.modules.empty")}</p>
           ) : (
             <ul class="status-modules-list">
-              {moduleEntries.map(([name, on]) => (
-                <li key={name} class="status-module-item">
-                  <span class={`status-module-dot ${on ? "is-on" : "is-off"}`} />
-                  <span class="status-module-name">{name}</span>
-                </li>
-              ))}
+              {moduleEntries.map(([name, on]) => {
+                const hint = on ? undefined : moduleHints.get(name);
+                return (
+                  <li key={name} class="status-module-item">
+                    <span class={`status-module-dot ${on ? "is-on" : "is-off"}`} />
+                    <span class="status-module-name">{name}</span>
+                    {hint && (
+                      <span class="status-module-hint">
+                        {t(hint)} <a href="#/settings">{t("status.modules.enable")}</a>
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

@@ -41,3 +41,31 @@ it.each([
   expect(html).not.toContain(message);
   expect(html).toContain("50%");
 });
+
+it.each([
+  ["ja", "マイクの音声認識と返答の読み上げ。", "設定で有効にする"],
+  ["en", "Transcribes microphone input and reads replies aloud.", "Enable in Settings"],
+  ["zh", "识别麦克风输入并朗读回复。", "前往设置启用"],
+] as const)("shows a disabled module's hint and Settings link in %s", (lang, hint, link) => {
+  setLang(lang);
+  const html = renderToString(<StatusPanel {...props} modules={{ speech: false }} affect={null} />);
+
+  expect(html).toContain(hint);
+  expect(html).toContain(`<a href="#/settings">${link}</a>`);
+});
+
+it("omits the hint and Settings link for an enabled module", () => {
+  const html = renderToString(<StatusPanel {...props} modules={{ speech: true }} affect={null} />);
+
+  expect(html).toContain('class="status-module-dot is-on"');
+  expect(html).not.toContain("status-module-hint");
+  expect(html).not.toContain('href="#/settings"');
+});
+
+it("keeps the empty state when no modules are reported", () => {
+  setLang("en");
+  const html = renderToString(<StatusPanel {...props} affect={null} />);
+
+  expect(html).toContain("No module info received yet");
+  expect(html).not.toContain('href="#/settings"');
+});
