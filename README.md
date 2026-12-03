@@ -26,8 +26,9 @@ served on startup.
   default.
 - **Scheduler**: timed announcements (TTS + chime) that can also fire actions
   (commands, chat input, suspend/resume, raw bus messages). Chimes and BGM are
-  picked in the 予定 tab from the `.wav` / `.mp3` files in `~/.tc-npc/sound/`,
-  which the tab's 音声フォルダ button opens. Disabled by default.
+  picked in the Schedule (予定) tab from the `.wav` / `.mp3` files in
+  `~/.tc-npc/sound/`, which the tab's Sound folder (音声フォルダ) button
+  opens. Disabled by default.
 - **Translation**: `interpret` (translate-only) and `assist` (chat +
   translation) modes, up to two target languages. Disabled by default.
 - **Web UI**: a Preact app (chat/character/people/speech/vision/action/
@@ -35,8 +36,8 @@ served on startup.
 - **Character import**: loads tc-town character-export JSON as a persona
   sheet.
 - **VRM avatar**: drop a `.vrm` into `~/.tc-npc/vrm/` (or add it from the
-  キャラ tab) and the チャット tab can put the model front and centre — idle
-  motion, blinking, an expression driven by the affect model, and a mouth
+  Characters (キャラ) tab) and the Chat (チャット) tab can put the model front
+  and centre — idle motion, blinking, an expression driven by the affect model, and a mouth
   that follows the loudness of the host's actual TTS playback. A character
   isn't required: with none set up the model is used on its own, and
   assigning one per character works too. `#/avatar` is the same avatar with
