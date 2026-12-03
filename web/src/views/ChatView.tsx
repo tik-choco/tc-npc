@@ -1211,7 +1211,7 @@ export function ChatView({
         </div>
 
         <div class="chat-transcript-wrap">
-          <div class="chat-transcript" ref={scrollRef} role="log" aria-live="polite">
+          <div class="chat-transcript" ref={scrollRef} role="log" aria-live="polite" aria-relevant="additions">
             {items.length === 0 && !pending && setup && showSetup && (
               <SetupPanel setup={setup} showAi={!modelIssue} t={t} />
             )}

@@ -2,7 +2,7 @@ import { renderToString } from "preact-render-to-string";
 import { expect, it, vi } from "vitest";
 import { translate, type MessageKey } from "../lib/i18n";
 import { IDLE_SPEAKING_LEVEL } from "../vrm/level";
-import { ChatView } from "./ChatView";
+import { ChatView, type ChatViewProps } from "./ChatView";
 
 vi.mock("../hooks/useI18n", () => ({
   useI18n: () => ({ lang: "en", t: (key: MessageKey) => translate("en", key) }),
@@ -10,8 +10,8 @@ vi.mock("../hooks/useI18n", () => ({
 vi.mock("../components/ChatSidebar", () => ({ ChatSidebar: () => null }));
 vi.mock("../components/VrmStage", () => ({ VrmStage: () => null }));
 
-it("explains the disabled avatar layout and links to Characters", () => {
-  const html = renderToString(
+function renderChat(overrides: Partial<ChatViewProps> = {}) {
+  return renderToString(
     <ChatView
       entries={[]}
       errors={[]}
@@ -39,9 +39,13 @@ it("explains the disabled avatar layout and links to Characters", () => {
       onResume={vi.fn()}
       onVoiceStart={vi.fn()}
       onVoiceStop={vi.fn()}
+      {...overrides}
     />,
   );
+}
 
+it("explains the disabled avatar layout and links to Characters", () => {
+  const html = renderChat();
   const avatarOption = html.match(/<button\b[^>]*>(?:(?!<\/button>)[\s\S])*Avatar-led<\/button>/)?.[0];
   expect(avatarOption).toMatch(/\sdisabled(?:\s|>)/);
   expect(avatarOption).toContain('title="The active character has no VRM assigned."');
@@ -53,4 +57,31 @@ it("explains the disabled avatar layout and links to Characters", () => {
   expect(hint?.[2]).toContain("The active character has no VRM assigned.");
   expect(hint?.[2]).toContain("Add a .vrm file or assign an existing one");
   expect(hint?.[2]).toContain('<a href="#/characters">Characters</a>');
+});
+
+it("includes translated replies in the polite transcript log", () => {
+  const text = "Good morning";
+  const ts = 1_800_000_000_000;
+  const html = renderChat({
+    entries: [{ id: 1, kind: "chat", role: "assistant", text, ts }],
+    translations: [{
+      id: "greeting",
+      seq: 2,
+      source: "agent",
+      original: text,
+      translations: { ja: "おはよう", fr: "Bonjour" },
+      reversed: false,
+      ts,
+    }],
+  });
+
+  const transcript = html.match(
+    /<div class="chat-transcript-wrap">(<div class="chat-transcript"[^>]*>)([\s\S]*?)<\/div><\/div><div class="chat-composer">/,
+  );
+  expect(transcript?.[1]).toContain('role="log"');
+  expect(transcript?.[1]).toContain('aria-live="polite"');
+  expect(transcript?.[1]).toContain('aria-relevant="additions"');
+  expect(transcript?.[2]).toContain(text);
+  expect(transcript?.[2]).toContain('class="chat-translation-text">おはよう</span>');
+  expect(transcript?.[2]).toContain('class="chat-translation-text">Bonjour</span>');
 });
