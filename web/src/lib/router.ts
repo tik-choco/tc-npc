@@ -46,6 +46,19 @@ export const CHAT_LAYOUT_IDS = ["chat", "avatar"] as const;
 export type ChatLayout = (typeof CHAT_LAYOUT_IDS)[number];
 export const DEFAULT_CHAT_LAYOUT: ChatLayout = "chat";
 
+/** The 設定 tab's own sub-tabs. Not part of `Route` — SettingsView keeps the
+ *  selection as local state — but `#/settings/<id>` picks the one it opens
+ *  on, so another tab can link straight to e.g. the AI connection form. */
+export const SETTINGS_TAB_IDS = ["general", "connection", "interpret", "modules", "json"] as const;
+export type SettingsTab = (typeof SETTINGS_TAB_IDS)[number];
+
+/** The sub-tab a `#/settings/<id>` link asks for, or null for anything else. */
+export function settingsTabFromHash(hash: string): SettingsTab | null {
+  const [tab, sub] = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (tab !== "settings" || sub === undefined) return null;
+  return (SETTINGS_TAB_IDS as readonly string[]).includes(sub) ? (sub as SettingsTab) : null;
+}
+
 const CHAT_PANEL_STORAGE_KEY = "tc-npc:chat-sidebar-tab";
 const CHAT_LAYOUT_STORAGE_KEY = "tc-npc:chat-layout";
 

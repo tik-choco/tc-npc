@@ -16,6 +16,7 @@ import {
 import { RestartBadge, SelectField, TextField, ToggleField } from "../components/SettingsFields";
 import type { EnabledSection, SpeechEndpointSection, VrcSection } from "../lib/config-types";
 import type { ConfigDocument } from "../lib/types";
+import { settingsTabFromHash, type SettingsTab } from "../lib/router";
 import "../styles/components.css";
 import "../styles/settings.css";
 import "../styles/interpret.css";
@@ -115,7 +116,7 @@ function JsonEditor({ t }: { t: Translate }) {
 
 // --- Main view ---------------------------------------------------------
 
-type SettingsTabId = "general" | "connection" | "interpret" | "modules" | "json";
+type SettingsTabId = SettingsTab;
 
 const SETTINGS_TABS: Array<{ id: SettingsTabId; labelKey: MessageKey; icon: typeof Cpu }> = [
   { id: "general", labelKey: "settings.tab.general", icon: Globe },
@@ -132,7 +133,12 @@ const NPC_LANGUAGE_VALUES = ["auto", "ja", "en", "zh"] as const;
 
 export function SettingsView() {
   const { t, lang, setLang } = useI18n();
-  const [activeTab, setActiveTab] = useState<SettingsTabId>("general");
+  // A `#/settings/<id>` link (e.g. the チャット tab's first-run panel) opens
+  // on that sub-tab; read once on mount, before the router canonicalizes the
+  // hash back to `#/settings`.
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(
+    () => settingsTabFromHash(window.location.hash) ?? "general",
+  );
   const { config, loadError, saveState, saveError, mutate } = useConfigDoc();
 
   function patchSection<T extends object>(key: string, patch: Partial<T>) {

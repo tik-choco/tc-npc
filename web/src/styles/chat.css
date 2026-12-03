@@ -201,6 +201,72 @@
   margin: auto;
 }
 
+/* First-run checklist (ChatView's SetupPanel): the empty state, plus one row
+   per setup step with a link to where it gets done. */
+.chat-setup .empty-state-title {
+  margin: 0;
+}
+
+.chat-setup-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(100%, 30em);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.chat-setup-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+}
+
+.chat-setup-step-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: var(--radius-pill);
+}
+
+.chat-setup-step--done .chat-setup-step-icon {
+  color: var(--success);
+  background: var(--success-soft);
+}
+
+.chat-setup-step-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-setup-step-title {
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.chat-setup-step-desc {
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.chat-setup-step .btn {
+  flex-shrink: 0;
+  text-decoration: none;
+}
+
 .chat-jump {
   position: absolute;
   left: 50%;

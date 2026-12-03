@@ -55,6 +55,7 @@ import {
   Brain,
   Check,
   Copy,
+  Cpu,
   Ear,
   ExternalLink,
   Eye,
@@ -67,6 +68,7 @@ import {
   PersonStanding,
   SendHorizontal,
   UserRound,
+  Users,
 } from "lucide-preact";
 import type {
   AffectSnapshot,
@@ -76,7 +78,7 @@ import type {
   TtsLineEntry,
 } from "../hooks/useNpcSocket";
 import { NEAR_BOTTOM_PX, useAutoScroll } from "../hooks/useAutoScroll";
-import { getConfig } from "../lib/api";
+import { getCharacters, getConfig } from "../lib/api";
 import type { ConnectionState } from "../lib/ws";
 import type { ChatLayout, ChatPanel } from "../lib/router";
 import type { AvatarRef, CharacterRef, ConfigDocument } from "../lib/types";
@@ -92,6 +94,7 @@ import { isAudioFile, isPdfFile } from "../lib/file-drop";
 import { ocrPdf } from "../lib/pdf-ocr";
 import { transcribeAudioBlob } from "../lib/audio-transcribe";
 import { isTaskConfigured } from "../lib/task-connection";
+import { chatBlockedBySetup, deriveChatSetup, needsChatSetup, type ChatSetup } from "../lib/chat-setup";
 import { AvatarStatusBadge, deriveAvatarStatus } from "./AvatarView";
 import "../styles/components.css";
 import "../styles/chat.css";
@@ -756,6 +759,61 @@ function LayoutToggle({
   );
 }
 
+/** First-run checklist, shown in place of the empty transcript until a talk
+ *  model resolves and a character exists (see lib/chat-setup.ts). Each step
+ *  links to where it gets done; a finished step stays listed, ticked, so the
+ *  operator can see how far along they are. */
+function SetupPanel({ setup, t }: { setup: ChatSetup; t: Translate }) {
+  const steps = [
+    {
+      done: setup.ai,
+      Icon: Cpu,
+      title: t("chat.setup.ai.title"),
+      desc: t("chat.setup.ai.desc"),
+      href: "#/settings/connection",
+      action: t("chat.setup.ai.action"),
+    },
+    {
+      done: setup.character,
+      Icon: Users,
+      title: t("chat.setup.character.title"),
+      desc: t("chat.setup.character.desc"),
+      href: "#/characters",
+      action: t("chat.setup.character.action"),
+    },
+  ];
+  return (
+    <section class="empty-state chat-setup" aria-labelledby="chat-setup-title">
+      <span class="empty-state-icon">
+        <MessageSquare size={24} />
+      </span>
+      <h2 class="empty-state-title" id="chat-setup-title">
+        {t("chat.setup.title")}
+      </h2>
+      <div class="empty-state-description">{t("chat.setup.desc")}</div>
+      <ol class="chat-setup-steps">
+        {steps.map(({ done, Icon, title, desc, href, action }) => (
+          <li key={href} class={`chat-setup-step${done ? " chat-setup-step--done" : ""}`}>
+            <span class="chat-setup-step-icon" aria-hidden="true">
+              {done ? <Check size={16} /> : <Icon size={16} />}
+            </span>
+            <div class="chat-setup-step-text">
+              <div class="chat-setup-step-title">{title}</div>
+              <div class="chat-setup-step-desc">{done ? t("chat.setup.done") : desc}</div>
+            </div>
+            {!done && (
+              <a class="btn btn-primary btn-small" href={href}>
+                {action}
+              </a>
+            )}
+          </li>
+        ))}
+      </ol>
+      {setup.ai && <div class="empty-state-description">{t("chat.setup.ready")}</div>}
+    </section>
+  );
+}
+
 export interface ChatViewProps {
   entries: TimelineEntry[];
   errors: ErrorEntry[];
@@ -852,12 +910,23 @@ export function ChatView({
   // configured yet" (the composer just shows the normal "set this up in
   // settings" message instead of the request going out to a 404 or an
   // unresolved connection).
-  const [config, setConfig] = useState<ConfigDocument | null>(null);
+  //
+  // The same read also drives the first-run panel (see `SetupPanel`), along
+  // with the character list: `undefined` while loading, `null` on failure,
+  // so neither a slow nor a failed load flashes the panel at an operator who
+  // is already set up.
+  const [config, setConfig] = useState<ConfigDocument | null | undefined>(undefined);
+  const [characterCount, setCharacterCount] = useState<number | null | undefined>(undefined);
   useEffect(() => {
     getConfig()
       .then(setConfig)
       .catch(() => setConfig(null));
+    getCharacters()
+      .then((list) => setCharacterCount(list.length))
+      .catch(() => setCharacterCount(null));
   }, []);
+  const setup = deriveChatSetup({ config, character, characterCount });
+  const sendBlocked = chatBlockedBySetup(setup);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [isProcessingFile, setIsProcessingFile] = useState(false);
   const [droppedFileName, setDroppedFileName] = useState<string | null>(null);
@@ -879,7 +948,7 @@ export function ChatView({
   }
 
   async function transcribeDroppedAudio(file: File) {
-    if (!isTaskConfigured(config, "stt")) {
+    if (!isTaskConfigured(config ?? null, "stt")) {
       setFileError(t("chat.drop.sttUnconfigured"));
       return;
     }
@@ -898,7 +967,7 @@ export function ChatView({
   }
 
   async function ocrDroppedPdf(file: File) {
-    if (!isTaskConfigured(config, "vision")) {
+    if (!isTaskConfigured(config ?? null, "vision")) {
       setFileError(t("chat.drop.visionUnconfigured"));
       return;
     }
@@ -1025,7 +1094,7 @@ export function ChatView({
 
   function submit() {
     const text = draft.trim();
-    if (!text || !connected) return;
+    if (!text || !connected || sendBlocked) return;
     // A blank speaker is sent as undefined, not "": the server treats a blank
     // name as "unknown" anyway, and npc-talk reads "unknown" as "no
     // information about who is speaking", which keeps the current partner
@@ -1036,15 +1105,17 @@ export function ChatView({
 
   const placeholder = !connected
     ? t("chat.placeholder.disconnected")
-    : isDraggingFile
-      ? t("chat.drop.hint")
-      : isProcessingFile
-        ? droppedFileName
-          ? t("chat.drop.processingNamed", { name: droppedFileName })
-          : t("chat.drop.processing")
-        : voiceActive && modules.speech
-          ? t("chat.placeholder.voice")
-          : t("chat.placeholder");
+    : sendBlocked
+      ? t("chat.placeholder.setup")
+      : isDraggingFile
+        ? t("chat.drop.hint")
+        : isProcessingFile
+          ? droppedFileName
+            ? t("chat.drop.processingNamed", { name: droppedFileName })
+            : t("chat.drop.processing")
+          : voiceActive && modules.speech
+            ? t("chat.placeholder.voice")
+            : t("chat.placeholder");
 
   return (
     <div class={`chat-view${avatarLayout ? " chat-view--avatar" : ""}`}>
@@ -1128,7 +1199,10 @@ export function ChatView({
 
         <div class="chat-transcript-wrap">
           <div class="chat-transcript" ref={scrollRef} role="log" aria-live="polite">
-            {items.length === 0 && !pending && (
+            {items.length === 0 && !pending && setup && needsChatSetup(setup) && (
+              <SetupPanel setup={setup} t={t} />
+            )}
+            {items.length === 0 && !pending && !needsChatSetup(setup) && (
               <div class="empty-state">
                 <span class="empty-state-icon">
                   <MessageSquare size={24} />
@@ -1189,7 +1263,7 @@ export function ChatView({
               rows={1}
               placeholder={placeholder}
               value={draft}
-              disabled={!connected || isProcessingFile}
+              disabled={!connected || isProcessingFile || sendBlocked}
               onInput={(e) => setDraft((e.target as HTMLTextAreaElement).value)}
               onKeyDown={(e) => {
                 // Shift+Enter inserts a newline; a bare Enter sends. The
@@ -1205,7 +1279,7 @@ export function ChatView({
               type="button"
               class="chat-send"
               onClick={submit}
-              disabled={!connected || !draft.trim()}
+              disabled={!connected || sendBlocked || !draft.trim()}
               title={t("common.send")}
               aria-label={t("common.send")}
             >

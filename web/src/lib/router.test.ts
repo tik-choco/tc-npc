@@ -5,7 +5,7 @@
 // report for why those are left uncovered rather than exported just for
 // testing purposes.
 import { describe, expect, it } from "vitest";
-import { formatHash, type Route } from "./router";
+import { formatHash, settingsTabFromHash, type Route } from "./router";
 
 function route(overrides: Partial<Route> = {}): Route {
   return { tab: "chat", chatPanel: "voice", chatLayout: "chat", ...overrides };
@@ -30,5 +30,18 @@ describe("formatHash", () => {
 
   it("combines a non-default panel and a non-default layout", () => {
     expect(formatHash(route({ chatPanel: "interpret", chatLayout: "avatar" }))).toBe("#/chat/interpret/avatar");
+  });
+});
+
+describe("settingsTabFromHash", () => {
+  it("picks the sub-tab a #/settings/<id> link names", () => {
+    expect(settingsTabFromHash("#/settings/connection")).toBe("connection");
+    expect(settingsTabFromHash("#settings/modules")).toBe("modules");
+  });
+
+  it("returns null for a bare settings link, an unknown sub-tab, or another tab", () => {
+    expect(settingsTabFromHash("#/settings")).toBeNull();
+    expect(settingsTabFromHash("#/settings/nope")).toBeNull();
+    expect(settingsTabFromHash("#/chat/connection")).toBeNull();
   });
 });
