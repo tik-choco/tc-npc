@@ -975,3 +975,37 @@
   }
 
 }
+
+@media (max-width: 600px) {
+  .chat-view {
+    padding: var(--space-2) var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .chat-main {
+    min-height: max(19rem, 42vh);
+    min-height: max(19rem, 42dvh);
+    gap: var(--space-2);
+  }
+
+  .chat-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+
+  .chat-toolbar-actions {
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+
+  .chat-toolbar-actions .chat-voice,
+  .chat-toolbar-actions .btn-danger {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .chat-layout-hint {
+    text-align: start;
+  }
+}
