@@ -8,6 +8,8 @@ Web UI(既定 `http://127.0.0.1:47950`)を配信します。
 
 English README: [README.md](README.md)
 
+简体中文版见 [README.zh.md](README.zh.md)。
+
 ## 特徴
 
 - **会話 (talk)**: OpenAI互換LLMとのチャットエージェント。プロンプトテンプレートに

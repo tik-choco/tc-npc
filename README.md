@@ -9,6 +9,8 @@ served on startup.
 
 日本語版は [README.ja.md](README.ja.md) を参照してください。
 
+简体中文版见 [README.zh.md](README.zh.md)。
+
 ## Features
 
 - **Chat**: OpenAI-compatible LLM chat agent with short/long-term memory and
