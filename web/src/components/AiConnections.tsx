@@ -19,17 +19,36 @@ export function CommitField({ label, value, commit, password = false }: {
   const { lang } = useI18n(), t = aiTranslate(lang);
   const errorId = useId();
   const [draft, setDraft] = useState(value), [error, setError] = useState(""), [saved, setSaved] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const saveButton = useRef<HTMLButtonElement>(null);
   const cancelled = useRef(false);
   useEffect(() => setDraft(value), [value]);
-  return <label class="ai-commit-field"><span>{label}</span><input aria-label={label} type={password ? "password" : "text"}
-    autoComplete="off" value={draft} aria-invalid={!!error} aria-describedby={error ? errorId : undefined}
-    onInput={event => { setDraft(event.currentTarget.value); setError(""); setSaved(false); }}
-    onBlur={event => { if (cancelled.current) { cancelled.current = false; return; } if (event.currentTarget.value !== value) { const result = commit(event.currentTarget.value); setError(result || ""); setSaved(!result); clearTimeout(timer.current); timer.current = setTimeout(() => setSaved(false), 1200); } }}
-    onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { event.stopPropagation(); cancelled.current = true; setDraft(value); setError(""); event.currentTarget.blur(); } }} />
+
+  function save(next: string) {
+    if (next === value || saved) return;
+    const result = commit(next);
+    setError(result || "");
+    setSaved(!result);
+  }
+
+  return <div class="ai-commit-field"><label htmlFor={`${errorId}-input`}>{label}</label>
+    <input id={`${errorId}-input`} type={password ? "password" : "text"}
+      autoComplete="off" value={draft} aria-invalid={!!error} aria-describedby={error ? errorId : undefined}
+      onInput={event => { setDraft(event.currentTarget.value); setError(""); setSaved(false); }}
+      onBlur={event => {
+        if (cancelled.current) { cancelled.current = false; return; }
+        if (!saveButton.current || event.relatedTarget !== saveButton.current) save(event.currentTarget.value);
+      }}
+      onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { event.stopPropagation(); cancelled.current = true; setDraft(value); setError(""); event.currentTarget.blur(); } }} />
+    {draft !== value && !saved && <button ref={saveButton} type="button" class="btn btn-primary btn-small"
+      onPointerDown={event => {
+        // Route blur to Save even in browsers that don't focus a clicked button.
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.currentTarget.focus();
+      }}
+      onClick={event => { event.currentTarget.focus(); save(draft); }}>{t("fieldSave")}</button>}
     {error ? <small id={errorId} role="alert" class="ai-warning">{error}</small> : saved && <small role="status" class="ai-field-saved">{t("field-saved")}</small>}
-  </label>;
+  </div>;
 }
 export function AiSwitch({ checked, label, change }: { checked: boolean; label: string; change(): void }) {
   return <button type="button" class="ai-switch" role="switch" aria-checked={checked} aria-label={label} onClick={change}><span /></button>;

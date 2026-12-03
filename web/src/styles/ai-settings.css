@@ -46,6 +46,7 @@
 .ai-provider-body { display: grid; gap: 12px; padding: 12px 16px 16px; border-top: 1px solid var(--border); }
 .ai-provider-body .ai-danger { justify-self: end; color: var(--danger-text); }
 .ai-commit-field { display: grid; gap: 4px; font-size: 13px; }
+.ai-commit-field > button { justify-self: start; }
 .ai-warning { color: var(--danger-text); font-size: 12px; display: block; overflow-wrap: anywhere; }
 .ai-picker-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text); background: var(--surface); text-align: left; font: inherit; font-size: 13px; }
 .ai-picker-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
