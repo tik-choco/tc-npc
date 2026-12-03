@@ -143,6 +143,18 @@ cp config.example.json config.json
 可将 `TC_NPC_CA_BUNDLE` 设为 PEM 证书包的路径。最后才考虑使用
 `TC_NPC_INSECURE_TLS=1`。
 
+## 故障排查
+
+- **聊天没有回复。** 确认运行 tc-npc 的设备可以访问 LLM 端点。启用对应的提供方，
+  并在 `default_ref` 或 `talk.model_ref` 中指定该提供方支持的聊天模型 ID。
+  详见 [LLM 配置](docs/LLM-CONFIG.md)。
+- **麦克风没有输入。** 麦克风采集默认关闭。将 `stt.enabled` 设为 `true`，
+  并通过 `stt.model_ref` 指定转录模型。检查系统是否允许访问麦克风，以及
+  `speech.input_device` 是否选中了正确的输入设备（留空则使用系统默认设备）。
+- **Web 界面无法打开。** 保持 tc-npc 运行，在同一台设备上打开
+  `http://127.0.0.1:47950`。如果修改了 `server.addr`，或端口已被占用，
+  请使用启动日志中显示的监听地址。
+
 ## CLI
 
 | 命令 | 功能 |

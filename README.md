@@ -175,6 +175,20 @@ store, set `TC_NPC_CA_BUNDLE` to a PEM bundle path, or `TC_NPC_INSECURE_TLS=1`
 as a last resort. This is the fix for an LLM probe failing with
 `invalid peer certificate: UnknownIssuer`.
 
+## Troubleshooting
+
+- **Chat gets no reply.** Check that your LLM endpoint is reachable from the
+  machine running tc-npc. Enable the provider and set `default_ref` or
+  `talk.model_ref` to a chat model ID supported by that provider. See
+  [LLM configuration](docs/LLM-CONFIG.md).
+- **The microphone picks up nothing.** Microphone capture is off by default.
+  Set `stt.enabled` to `true` and point `stt.model_ref` at a transcription
+  model. Check that the OS allows microphone access and that
+  `speech.input_device` selects the right input (empty uses the system default).
+- **The Web UI won't open.** Keep tc-npc running and open
+  `http://127.0.0.1:47950` on the same machine. If you changed `server.addr`
+  or the port was already in use, use the address shown in the startup log.
+
 ## CLI
 
 | Command | Description |
