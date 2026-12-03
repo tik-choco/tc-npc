@@ -165,7 +165,7 @@ export function useRoute(): UseRouteResult {
     // is a correction to the current entry, not a navigation, and it must not
     // leave a bogus entry for Back to land on.
     const canonical = formatHash(parseHash(window.location.hash));
-    if (window.location.hash !== canonical) {
+    if (window.location.hash !== canonical && !settingsTabFromHash(window.location.hash)) {
       window.history.replaceState(null, "", canonical);
     }
 

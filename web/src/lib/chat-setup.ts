@@ -3,8 +3,21 @@
 // sits there (or fails the first send). This derives the two checklist items
 // the onboarding panel in ChatView shows, kept pure so the decision is
 // testable without a DOM.
+import { fromRef, readProviders, taskRef } from "./llm-config";
 import { isTaskConfigured } from "./task-connection";
 import type { CharacterRef, ConfigDocument } from "./types";
+
+export function chatModelIssue(config: ConfigDocument | null | undefined): "disabled" | "unlisted" | undefined {
+  if (!config) return;
+  const ref = taskRef(config, "talk") ?? fromRef(config.default_ref);
+  const provider = readProviders(config).find(p => p.id === ref?.providerId);
+  if (!ref || !provider) return;
+  if (provider.enabled === false) return "disabled";
+  // The server also serializes an empty list for providers that have never been fetched.
+  if (Array.isArray(provider.models) &&
+      (provider.models.length > 0 || provider.models_fetched_at) &&
+      !provider.models.includes(ref.model)) return "unlisted";
+}
 
 export interface ChatSetup {
   /** A talk model resolves: an enabled provider plus a talk ref or default_ref. */

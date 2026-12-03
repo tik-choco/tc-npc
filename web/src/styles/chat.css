@@ -835,6 +835,14 @@
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
+.chat-composer-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  font-size: 0.85rem;
+}
+
 .chat-composer-file-error {
   padding: var(--space-1) var(--space-2);
   color: var(--danger-text);

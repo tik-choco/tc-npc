@@ -94,7 +94,7 @@ import { isAudioFile, isPdfFile } from "../lib/file-drop";
 import { ocrPdf } from "../lib/pdf-ocr";
 import { transcribeAudioBlob } from "../lib/audio-transcribe";
 import { isTaskConfigured } from "../lib/task-connection";
-import { chatBlockedBySetup, deriveChatSetup, needsChatSetup, type ChatSetup } from "../lib/chat-setup";
+import { chatBlockedBySetup, chatModelIssue, deriveChatSetup, needsChatSetup, type ChatSetup } from "../lib/chat-setup";
 import { AvatarStatusBadge, deriveAvatarStatus } from "./AvatarView";
 import "../styles/components.css";
 import "../styles/chat.css";
@@ -763,7 +763,7 @@ function LayoutToggle({
  *  model resolves and a character exists (see lib/chat-setup.ts). Each step
  *  links to where it gets done; a finished step stays listed, ticked, so the
  *  operator can see how far along they are. */
-function SetupPanel({ setup, t }: { setup: ChatSetup; t: Translate }) {
+function SetupPanel({ setup, showAi, t }: { setup: ChatSetup; showAi: boolean; t: Translate }) {
   const steps = [
     {
       done: setup.ai,
@@ -792,7 +792,7 @@ function SetupPanel({ setup, t }: { setup: ChatSetup; t: Translate }) {
       </h2>
       <div class="empty-state-description">{t("chat.setup.desc")}</div>
       <ol class="chat-setup-steps">
-        {steps.map(({ done, Icon, title, desc, href, action }) => (
+        {(showAi ? steps : steps.slice(1)).map(({ done, Icon, title, desc, href, action }) => (
           <li key={href} class={`chat-setup-step${done ? " chat-setup-step--done" : ""}`}>
             <span class="chat-setup-step-icon" aria-hidden="true">
               {done ? <Check size={16} /> : <Icon size={16} />}
@@ -809,7 +809,7 @@ function SetupPanel({ setup, t }: { setup: ChatSetup; t: Translate }) {
           </li>
         ))}
       </ol>
-      {setup.ai && <div class="empty-state-description">{t("chat.setup.ready")}</div>}
+      {showAi && setup.ai && <div class="empty-state-description">{t("chat.setup.ready")}</div>}
     </section>
   );
 }
@@ -926,6 +926,8 @@ export function ChatView({
       .catch(() => setCharacterCount(null));
   }, []);
   const setup = deriveChatSetup({ config, character, characterCount });
+  const modelIssue = chatModelIssue(config);
+  const showSetup = needsChatSetup(setup) && (!modelIssue || !setup?.character);
   const sendBlocked = chatBlockedBySetup(setup);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [isProcessingFile, setIsProcessingFile] = useState(false);
@@ -1199,10 +1201,10 @@ export function ChatView({
 
         <div class="chat-transcript-wrap">
           <div class="chat-transcript" ref={scrollRef} role="log" aria-live="polite">
-            {items.length === 0 && !pending && setup && needsChatSetup(setup) && (
-              <SetupPanel setup={setup} t={t} />
+            {items.length === 0 && !pending && setup && showSetup && (
+              <SetupPanel setup={setup} showAi={!modelIssue} t={t} />
             )}
-            {items.length === 0 && !pending && !needsChatSetup(setup) && (
+            {items.length === 0 && !pending && !showSetup && (
               <div class="empty-state">
                 <span class="empty-state-icon">
                   <MessageSquare size={24} />
@@ -1286,6 +1288,15 @@ export function ChatView({
               <SendHorizontal size={16} />
             </button>
           </div>
+          {modelIssue && (
+            <div class="chat-composer-notice" role="status">
+              <span>{t(`chat.model.${modelIssue}`)}</span>
+              <a class="btn btn-ghost btn-small"
+                href={modelIssue === "disabled" ? "#/settings/connection" : "#/settings/connection/tasks"}>
+                {t(modelIssue === "disabled" ? "chat.setup.ai.action" : "chat.model.tasks")}
+              </a>
+            </div>
+          )}
           {fileError && (
             <div class="chat-composer-file-error" role="alert">
               {fileError}

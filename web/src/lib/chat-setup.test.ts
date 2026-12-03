@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatBlockedBySetup, deriveChatSetup, needsChatSetup } from "./chat-setup";
+import { chatBlockedBySetup, chatModelIssue, deriveChatSetup, needsChatSetup } from "./chat-setup";
 import type { ConfigDocument } from "./types";
 
 const configured = (): ConfigDocument => ({
@@ -57,5 +57,31 @@ describe("deriveChatSetup", () => {
 
   it("doesn't nag about characters when the list failed to load", () => {
     expect(deriveChatSetup({ config: configured(), character: null, characterCount: null })?.character).toBe(true);
+  });
+});
+
+describe("chatModelIssue", () => {
+  const withCatalog = (models: string[], fetchedAt?: string): ConfigDocument => ({
+    ...configured(),
+    providers: [{ id: "http", models, models_fetched_at: fetchedAt }],
+  });
+
+  it("reports a disabled explicit selection even when Chat can use the default", () => {
+    const config = configured();
+    config.providers = [{ id: "http", base_url: "http://example.test/v1" }, { id: "disabled", enabled: false }];
+    config.talk = { model_ref: { provider_id: "disabled", model: "selected" } };
+    expect(chatModelIssue(config)).toBe("disabled");
+    expect(chatBlockedBySetup(deriveChatSetup({ config, character: alice, characterCount: 1 }))).toBe(false);
+  });
+
+  it("reports an inherited selection missing from a saved catalog", () => {
+    expect(chatModelIssue(withCatalog(["replacement"]))).toBe("unlisted");
+    expect(chatModelIssue(withCatalog([], "2026-01-01T00:00:00Z"))).toBe("unlisted");
+  });
+
+  it("stays quiet for valid selections and unknown catalogs", () => {
+    for (const config of [withCatalog(["default"]), withCatalog([]), configured(), undefined, { providers: [] }]) {
+      expect(chatModelIssue(config)).toBeUndefined();
+    }
   });
 });

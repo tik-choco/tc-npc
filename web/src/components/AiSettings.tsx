@@ -14,9 +14,9 @@ import { ConnectionCards, SharingSettings, CommitField } from "./AiConnections";
 import "@tik-choco/mistai/ui.css";
 import "../styles/ai-settings.css";
 
-export function AiSettings({ config, mutate }: { config: ConfigDocument; mutate: Mutate }) {
+export function AiSettings({ config, mutate, initialTab }: { config: ConfigDocument; mutate: Mutate; initialTab: "connection" | "tasks" }) {
   const { lang, t: appT } = useI18n(), t = aiTranslate(lang);
-  const [tab, setTab] = useState<"connection" | "tasks" | "sharing">("connection");
+  const [tab, setTab] = useState<"connection" | "tasks" | "sharing">(initialTab);
   const [recent, setRecent] = useState<ModelRefV1[]>(() => {
     try { const stored: unknown = JSON.parse(sessionStorage.getItem("tc-npc:recent-models") ?? "[]"); return Array.isArray(stored) ? stored.filter(isModelRef).slice(0, 8) : []; } catch { return []; }
   });

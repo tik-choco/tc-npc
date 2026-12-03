@@ -134,11 +134,11 @@ const NPC_LANGUAGE_VALUES = ["auto", "ja", "en", "zh"] as const;
 export function SettingsView() {
   const { t, lang, setLang } = useI18n();
   // A `#/settings/<id>` link (e.g. the チャット tab's first-run panel) opens
-  // on that sub-tab; read once on mount, before the router canonicalizes the
-  // hash back to `#/settings`.
+  // on that sub-tab. Capture the nested tab before the configuration loads.
   const [activeTab, setActiveTab] = useState<SettingsTabId>(
     () => settingsTabFromHash(window.location.hash) ?? "general",
   );
+  const [openTasks] = useState(() => window.location.hash === "#/settings/connection/tasks");
   const { config, loadError, saveState, saveError, mutate } = useConfigDoc();
 
   function patchSection<T extends object>(key: string, patch: Partial<T>) {
@@ -241,7 +241,7 @@ export function SettingsView() {
             </section>
           )}
 
-          {activeTab === "connection" && config && <AiSettings config={config} mutate={mutate} />}
+          {activeTab === "connection" && config && <AiSettings config={config} mutate={mutate} initialTab={openTasks ? "tasks" : "connection"} />}
 
           {activeTab === "interpret" && (
             <section class="settings-section">
