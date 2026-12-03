@@ -91,6 +91,17 @@ cargo build --release --features desktop
 `config.server.auto_open: false`)を指定してください。`just watch` はRust
 ソースの変更ごとに再起動しますが、この場合毎回新しいタブが開くことはありません。
 
+### tc-town からキャラクターを取り込む
+
+1. tc-town のキャラクターエクスポートを `.json` ファイルとして保存します。
+   ファイルには `"app": "tc-town"`、`"version": 1`、`"kind": "character"`、`characters` の一覧が含まれます。
+2. ローカルの tc-npc の Web UI で **キャラ** を開きます。**ファイルを選択** を押して
+   エクスポートファイルを選ぶか、インポート欄にドラッグ＆ドロップします。
+3. キャラクター一覧で、取り込んだキャラクターの **有効化** を押します。
+   名前の横に **有効** と表示されたことを確認してから **チャット** を開きます。
+
+詳しくは[アーキテクチャガイドのキャラクターの節](docs/ARCHITECTURE.md#characters)を参照してください。
+
 ## テスト
 
 ```bash

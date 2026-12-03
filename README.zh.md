@@ -78,6 +78,17 @@ Web 界面的监听地址由 `config.server.addr` 指定，默认为 `http://127
 使用 `--no-open` 或将 `config.server.auto_open` 设为 `false`，可跳过自动打开
 浏览器标签页。这样用 `just watch` 在 Rust 源码变更后自动重启时，就不会反复打开新标签页。
 
+### 从 tc-town 导入角色
+
+1. 将 tc-town 的角色导出保存为 `.json` 文件。文件包含
+   `"app": "tc-town"`、`"version": 1`、`"kind": "character"` 和 `characters` 列表。
+2. 在本地 tc-npc 的 Web 界面中打开 **角色**。点击 **选择文件** 并选中导出文件，
+   或将文件拖到导入区域。
+3. 在角色列表中，点击已导入角色旁的 **启用** 按钮。
+   确认该角色名称旁显示 **启用** 标记后，再打开 **聊天**。
+
+详见[架构指南的角色章节](docs/ARCHITECTURE.md#characters)。
+
 ## Tests
 
 ```bash

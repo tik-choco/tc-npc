@@ -100,6 +100,17 @@ Pass `--no-open` (or set `config.server.auto_open: false`) to skip
 auto-opening a browser tab — useful with `just watch`, which restarts the
 binary on every Rust source change without spawning a new tab each time.
 
+### Bring a character from tc-town
+
+1. Save the character export from tc-town as a `.json` file. The export has
+   `"app": "tc-town"`, `"version": 1`, `"kind": "character"`, and a `characters` list.
+2. In the local tc-npc Web UI, open **Characters**. Click **Choose file** and
+   select the export, or drop it onto the import area.
+3. In the character list, click **Activate** beside the imported character.
+   Confirm **Enabled** appears next to that character’s name, then open **Chat**.
+
+See [Characters in the architecture guide](docs/ARCHITECTURE.md#characters) for details.
+
 ## Tests
 
 ```bash
