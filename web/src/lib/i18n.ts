@@ -342,6 +342,8 @@ const ja = {
 
   // --- 行動 ---
   "action.map.title": "行動マップ",
+  "action.disabled.title": "VRChatのOSC制御はオフです",
+  "action.disabled.desc": "行動タブでは、OSCでVRChatのアバターを操作し、地点やルートを管理できます。設定の「モジュール・連携」で「行動 (action)」をオンにし、アプリを再起動してください。",
   "action.hint": "地点・ルートは編集すると自動保存され、すぐに反映されます。",
   "action.noPosition": "位置情報は未受信です",
   "action.origin.reset": "原点リセット",
@@ -1051,6 +1053,8 @@ const en: Record<MessageKey, string> = {
   "vision.log.empty": "No observations yet",
 
   "action.map.title": "Action map",
+  "action.disabled.title": "VRChat OSC control is off",
+  "action.disabled.desc": "Use the Action tab to control your VRChat avatar over OSC and manage locations and routes. In Settings, open Modules & integrations, turn on Action (action), and restart the app.",
   "action.hint": "Locations and routes are saved automatically and take effect immediately.",
   "action.noPosition": "No position received yet",
   "action.origin.reset": "Reset origin",
@@ -1744,6 +1748,8 @@ const zh: Record<MessageKey, string> = {
   "vision.log.empty": "还没有观测",
 
   "action.map.title": "行动地图",
+  "action.disabled.title": "VRChat 的 OSC 控制已关闭",
+  "action.disabled.desc": "在行动标签页中，你可以通过 OSC 控制 VRChat 虚拟形象，并管理地点和路线。请在设置的「模块与集成」中开启「行动 (action)」，然后重启应用。",
   "action.hint": "地点和路线在编辑后会自动保存并立即生效。",
   "action.noPosition": "尚未收到位置信息",
   "action.origin.reset": "重置原点",

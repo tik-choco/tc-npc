@@ -254,6 +254,18 @@ export function ActionView({ position, actionLogEntries, onCommand }: ActionView
     });
   }
 
+  if (config && !action.enabled && locations.length === 0 && routes.length === 0 && !position) {
+    return (
+      <div class="action-view">
+        <section class="action-panel empty-state">
+          <h2 class="empty-state-title">{t("action.disabled.title")}</h2>
+          <p class="empty-state-description">{t("action.disabled.desc")}</p>
+          <a class="btn btn-primary" href="#/settings/modules">{t("app.tab.settings")}</a>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div class="action-view">
       <div class="action-toolbar">
