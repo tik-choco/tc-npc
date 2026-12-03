@@ -954,9 +954,11 @@ function VrmLibrary({
   );
 }
 
-export function CharactersView() {
+export function CharactersView({
+  initialCharacters = null,
+}: { initialCharacters?: CharacterSummary[] | null } = {}) {
   const { t } = useI18n();
-  const [characters, setCharacters] = useState<CharacterSummary[] | null>(null);
+  const [characters, setCharacters] = useState(initialCharacters);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -1079,7 +1081,9 @@ export function CharactersView() {
         {characters && characters.length === 0 && (
           <div class="empty-state">
             <div class="empty-state-title">{t("characters.empty.title")}</div>
-            <div class="empty-state-description">{t("characters.empty.desc")}</div>
+            <div class="empty-state-description">
+              {t("characters.empty.desc", { pick: t("characters.pick") })}
+            </div>
           </div>
         )}
 
