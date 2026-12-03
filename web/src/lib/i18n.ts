@@ -2099,6 +2099,11 @@ const zh: Record<MessageKey, string> = {
 
 const DICTS: Record<Lang, Record<MessageKey, string>> = { ja, en, zh, "zh-CN": zh, "zh-TW": zh };
 
+/** Read-only view of one language's dictionary, for coverage tests. */
+export function messagesFor(lang: Lang): Readonly<Record<MessageKey, string>> {
+  return DICTS[lang];
+}
+
 export type MessageParams = Record<string, string | number>;
 export type Translate = (key: MessageKey, params?: MessageParams) => string;
 

@@ -3,9 +3,45 @@
 // MessageKey being derived from `ja`). What's worth locking down here is
 // translate()'s {placeholder} interpolation and its fallback chain, plus
 // detectLang()'s browser-language matching and its defensive fallbacks when
-// localStorage/navigator aren't cooperating.
+// localStorage/navigator aren't cooperating — plus a runtime check that the
+// Chinese dictionaries have no blank entries.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { detectLang, translate } from "./i18n";
+import { AI_MESSAGES, MIST_MESSAGES, aiLocale, aiTranslate } from "./ai-messages";
+import { LANGS, detectLang, messagesFor, translate } from "./i18n";
+
+// The compile-time parity check only proves each key exists; these catch a
+// Chinese entry that was left blank, and keep 中文 reachable in the picker.
+describe("Chinese (zh) coverage", () => {
+  it("offers 中文 in the language picker", () => {
+    expect(LANGS).toContainEqual({ id: "zh", label: "中文" });
+  });
+
+  it("has a non-empty zh entry for every en key", () => {
+    const en = messagesFor("en");
+    const zh = messagesFor("zh");
+    const missing = Object.keys(en).filter(
+      (key) => typeof zh[key as keyof typeof zh] !== "string" || zh[key as keyof typeof zh].trim() === "",
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it("serves the zh dictionary for zh-CN and zh-TW", () => {
+    expect(messagesFor("zh-CN")).toBe(messagesFor("zh"));
+    expect(messagesFor("zh-TW")).toBe(messagesFor("zh"));
+  });
+
+  it("maps zh to a Chinese locale for the AI and mistl messages", () => {
+    expect(aiLocale("zh")).toBe("zh-CN");
+    for (const table of [AI_MESSAGES, MIST_MESSAGES]) {
+      for (const locale of ["zh-CN", "zh-TW"] as const) {
+        const zh: Record<string, string> = table[locale];
+        const missing = Object.keys(table.en).filter((key) => !zh[key]?.trim());
+        expect(missing).toEqual([]);
+      }
+    }
+    expect(aiTranslate("zh")("taskTalk")).toBe("对话");
+  });
+});
 
 describe("translate", () => {
   it("substitutes a known {placeholder} with the given value", () => {
