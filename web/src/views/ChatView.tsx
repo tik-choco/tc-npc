@@ -47,7 +47,7 @@
 // NPC instead of typing, the same way agent-speech works.
 import { Fragment } from "preact";
 import type { RefObject } from "preact";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   Activity,
   AlertTriangle,
@@ -726,11 +726,13 @@ function VoiceToggle({
 function LayoutToggle({
   layout,
   available,
+  unavailableHintId,
   onChange,
   t,
 }: {
   layout: ChatLayout;
   available: boolean;
+  unavailableHintId: string;
   onChange: (layout: ChatLayout) => void;
   t: Translate;
 }) {
@@ -749,6 +751,7 @@ function LayoutToggle({
         type="button"
         aria-pressed={layout === "avatar"}
         disabled={!available}
+        aria-describedby={available ? undefined : unavailableHintId}
         onClick={() => onChange("avatar")}
         title={available ? t("chat.layout.avatar") : t("chat.layout.unavailable")}
       >
@@ -1030,6 +1033,7 @@ export function ChatView({
   // bookmark can't strand the operator on an empty stage.
   const avatarFile = avatarModel?.kind === "vrm" ? avatarModel.file : null;
   const avatarLayout = layout === "avatar" && avatarFile !== null;
+  const unavailableHintId = useId();
   // Advances the hysteresis-aware emotion decision (lib/vrm-emotion.ts's
   // decideEmotion) once per new affect frame, not per render. Unlike the old
   // one-shot emotionFromAffect this isn't a pure memo of `affect` alone —
@@ -1160,6 +1164,7 @@ export function ChatView({
             <LayoutToggle
               layout={layout}
               available={avatarFile !== null}
+              unavailableHintId={unavailableHintId}
               onChange={onLayoutChange}
               t={t}
             />
@@ -1197,6 +1202,12 @@ export function ChatView({
               {t("chat.interrupt")}
             </button>
           </div>
+          {avatarFile === null && (
+            <p class="chat-layout-hint" id={unavailableHintId}>
+              {t("chat.layout.unavailable")} {t("chat.layout.setup")}{" "}
+              <a href="#/characters">{t("app.tab.characters")}</a>
+            </p>
+          )}
         </div>
 
         <div class="chat-transcript-wrap">

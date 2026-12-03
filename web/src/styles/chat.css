@@ -93,6 +93,14 @@
   margin-left: auto;
 }
 
+.chat-layout-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-align: end;
+}
+
 /* --- Voice 開始/停止 toggle ---------------------------------------------- */
 /* The button's label is always the *action* (開始 when off, 停止 when on);
    current state is carried by the fill and by the halo, whose size/opacity

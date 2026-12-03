@@ -227,7 +227,8 @@ const ja = {
   "chat.layout.chat": "チャット主体",
   "chat.layout.avatar": "アバター主体",
   "chat.layout.label": "画面レイアウト",
-  "chat.layout.unavailable": "有効なキャラクターにVRMが設定されていません",
+  "chat.layout.unavailable": "有効なキャラクターにVRMが設定されていません。",
+  "chat.layout.setup": ".vrm ファイルの追加や割り当てはこちらから。",
   "chat.avatar.popout": "アバターを別ウィンドウで開く",
 
   // --- bare avatar window (#/avatar) ---
@@ -935,7 +936,8 @@ const en: Record<MessageKey, string> = {
   "chat.layout.chat": "Chat-led",
   "chat.layout.avatar": "Avatar-led",
   "chat.layout.label": "Layout",
-  "chat.layout.unavailable": "The active character has no VRM assigned",
+  "chat.layout.unavailable": "The active character has no VRM assigned.",
+  "chat.layout.setup": "Add a .vrm file or assign an existing one in",
   "chat.avatar.popout": "Open avatar in its own window",
 
   "avatar.window.title": "Avatar",
@@ -1623,7 +1625,8 @@ const zh: Record<MessageKey, string> = {
   "chat.layout.chat": "以聊天为主",
   "chat.layout.avatar": "以头像为主",
   "chat.layout.label": "布局",
-  "chat.layout.unavailable": "当前启用的角色未设置 VRM",
+  "chat.layout.unavailable": "当前启用的角色未设置 VRM。",
+  "chat.layout.setup": "添加 .vrm 文件或为角色分配已有模型，请前往",
   "chat.avatar.popout": "在新窗口中打开头像",
 
   "avatar.window.title": "头像",
