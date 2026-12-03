@@ -1211,6 +1211,23 @@ export function ChatView({
                 </span>
                 <div class="empty-state-title">{t("chat.empty.title")}</div>
                 <div class="empty-state-description">{t("chat.empty.desc")}</div>
+                {connected && setup?.ai && setup.character && !modelIssue && !isProcessingFile && !draft && (
+                  <div class="chat-starters">
+                    {(["chat.starter.introduce", "chat.starter.topic"] as const).map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        class="btn btn-ghost btn-small"
+                        onClick={() => {
+                          setDraft(t(key));
+                          composerRef.current?.focus();
+                        }}
+                      >
+                        {t(key)}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             {items.map(({ row, dayLabel, head, tail }) => (

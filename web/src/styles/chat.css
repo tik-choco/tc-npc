@@ -201,6 +201,13 @@
   margin: auto;
 }
 
+.chat-starters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
 /* First-run checklist (ChatView's SetupPanel): the empty state, plus one row
    per setup step with a link to where it gets done. */
 .chat-setup .empty-state-title {
