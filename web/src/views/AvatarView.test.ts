@@ -2,7 +2,20 @@
 // VoicePanel.test.ts: the component itself needs a DOM, but the choices it
 // makes are pure and are where the mistakes would be.
 import { describe, expect, it } from "vitest";
-import { AvatarDragHandle, captionStyleFromStored, deriveAvatarStatus } from "./AvatarView";
+import { AvatarDragHandle, captionStyleFromStored, deriveAvatarStatus, live2dAnchorFromStored } from "./AvatarView";
+
+describe("live2dAnchorFromStored", () => {
+  // Same reasoning as the caption preference: the window is set up once and
+  // left running, so a stored anchor must survive a reload, and anything
+  // unrecognised must fall back to a value the stage can actually use.
+  it("keeps a stored anchor and falls back to bottom otherwise", () => {
+    expect(live2dAnchorFromStored("top")).toBe("top");
+    expect(live2dAnchorFromStored("center")).toBe("center");
+    expect(live2dAnchorFromStored("bottom")).toBe("bottom");
+    expect(live2dAnchorFromStored(null)).toBe("bottom");
+    expect(live2dAnchorFromStored("upper")).toBe("bottom");
+  });
+});
 
 describe("captionStyleFromStored", () => {
   // The important case. This key held "1"/"0" while captions were on/off,

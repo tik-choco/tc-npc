@@ -43,6 +43,30 @@ served on startup.
   assigning one per character works too. `#/avatar` is the same avatar with
   no UI around it, for opening in a window of its own; its framing, backdrop
   and camera angle are remembered between reloads.
+- **Live2D avatar**: a Cubism 4/5 model can be the body instead. Put the
+  exported folder (the `.model3.json` together with its `.moc3`, textures,
+  motions and other files, keeping their relative paths) in
+  `~/.tc-npc/live2d/<model name>/`, or add it from the Characters (キャラ) tab
+  as a folder or a `.zip`, then assign it to a character. The model's `Idle`
+  motion loops, blinking and breathing follow the model's own settings, the
+  mouth follows the TTS loudness, and the affect-driven emotion picks a
+  matching expression when the model has one named like it (e.g. `Smile`,
+  `Angry`, `笑顔`). In the `#/avatar` window, drag to move the model, scroll
+  to scale it, double-click to reset, and use the Position button to pin it
+  to the bottom, centre or top; all of this is remembered between reloads.
+  - **Cubism Core licence**: drawing a Live2D model needs Live2D Inc.'s
+    Cubism Core, which is proprietary and **not included** with tc-npc. The
+    first time a Live2D model is shown you are asked to agree to the
+    [Live2D Proprietary Software License Agreement](https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html);
+    only then does the browser load the Core, from the official URL by
+    default (changeable in the Characters tab, e.g. to a copy you host
+    yourself). If the Core can't be loaded, the avatar shows an error and
+    nothing else is affected. Live2D models themselves come with their own
+    terms of use — check them before using or streaming one.
+  - The renderer uses [pixi.js](https://github.com/pixijs/pixijs) (MIT) and
+    [pixi-live2d-display](https://github.com/guansss/pixi-live2d-display)
+    (MIT, which includes the Live2D Cubism Framework under the Live2D Open
+    Software License). Both are loaded only when a Live2D avatar is shown.
 - **mist** (optional feature): connects to tc-town's character catalog room
   via mistlib (P2P). Disabled by default.
 

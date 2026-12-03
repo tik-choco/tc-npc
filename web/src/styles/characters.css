@@ -225,3 +225,35 @@
   /* Sheets are often small and scaled up; keep the cell crisp. */
   image-rendering: pixelated;
 }
+
+/* Live2D library: the Cubism Core settings under the model list. Set apart
+   with a rule because they apply to every Live2D model, not one of them. */
+.live2d-core {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.live2d-core-title {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.live2d-core-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.live2d-core-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.8rem;
+}

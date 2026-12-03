@@ -49,7 +49,8 @@ fn character_ref(state: &AppState) -> Option<CharacterRef> {
 /// belongs to is dropped here rather than sent for the browser to fail on.
 ///
 /// **Which library that is depends on `Avatar::kind`**: a `sprite` is looked
-/// up in the sheet folder, anything else in the VRM folder. The bare
+/// up in the sheet folder, a `live2d` in the Live2D model folder, anything
+/// else in the VRM folder. The bare
 /// `avatar_file` fallback stays a VRM, since that config field predates
 /// there being a second kind and every existing value in it is a model.
 pub fn avatar_ref(state: &AppState) -> Option<AvatarRef> {
@@ -72,6 +73,9 @@ pub fn avatar_ref(state: &AppState) -> Option<AvatarRef> {
 
     let exists = match avatar.kind.as_str() {
         "sprite" => npc_core::sprite_exists(&state.ctx.data_dir, &avatar.file),
+        // A model folder that is there but holds no `.model3.json` is as
+        // unloadable as a missing one, so it is dropped the same way.
+        "live2d" => npc_core::live2d_model_exists(&state.ctx.data_dir, &avatar.file),
         // Anything else is a model. Treating an unrecognised kind as VRM
         // rather than rejecting it is deliberate: `Avatar::kind` exists so a
         // new kind can be added without changing the wire shape, and a

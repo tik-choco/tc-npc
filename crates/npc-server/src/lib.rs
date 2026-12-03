@@ -41,6 +41,11 @@ const MAX_VRM_UPLOAD_BYTES: usize = 200 * 1024 * 1024;
 /// this only needs to clear axum's 2 MB default, not approach the VRM cap.
 const MAX_SPRITE_UPLOAD_BYTES: usize = 16 * 1024 * 1024;
 
+/// Upload cap for one file of `POST /api/live2d/upload/:model/*path`. A
+/// model arrives file by file; the largest piece is a texture atlas or the
+/// `.moc3`, a few MB to a few tens of MB at most.
+const MAX_LIVE2D_UPLOAD_BYTES: usize = 64 * 1024 * 1024;
+
 /// Upload cap for `POST /api/llm/transcribe/:filename`. Sized for a clip
 /// someone would actually drop on the composer — a long uncompressed
 /// recording, not a media library.
@@ -216,6 +221,19 @@ async fn run_server(ctx: ModuleCtx) -> anyhow::Result<()> {
                 .layer(DefaultBodyLimit::max(MAX_SPRITE_UPLOAD_BYTES))
                 .delete(rest::api_delete_sprite),
         )
+        // Live2D models are folders, not single files, so files are
+        // addressed as model + relative path (`*path`). Each second segment
+        // (`file`, `upload`, `model`, `core`) is a fixed word, so no model
+        // name can be mistaken for another route.
+        .route("/api/live2d", get(rest::api_list_live2d))
+        .route("/api/live2d/core", put(rest::api_set_live2d_core))
+        .route("/api/live2d/file/:model/*path", get(rest::api_get_live2d_file))
+        .route(
+            "/api/live2d/upload/:model/*path",
+            post(rest::api_upload_live2d_file)
+                .layer(DefaultBodyLimit::max(MAX_LIVE2D_UPLOAD_BYTES)),
+        )
+        .route("/api/live2d/model/:model", delete(rest::api_delete_live2d_model))
         .route("/api/sound", get(rest::api_list_sound))
         .route("/api/sound/reveal", post(rest::api_reveal_sound_folder))
         .route("/api/scheduler/test", post(rest::api_scheduler_test))

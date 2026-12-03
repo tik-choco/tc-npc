@@ -6,6 +6,7 @@ pub mod bus;
 pub mod character;
 pub mod chatlog;
 pub mod config;
+pub mod live2d;
 pub mod module;
 pub mod mist;
 pub mod osc;
@@ -23,6 +24,9 @@ pub use character::{
 pub use chatlog::ChatLogEntry;
 pub use config::{
     data_dir, unmask_provider_keys, Config, LlmTask, ModelRef, ProviderConfig, ResolvedLlm,
+};
+pub use live2d::{
+    delete_live2d_model, list_live2d_models, live2d_dir, live2d_model_exists, Live2dModel,
 };
 pub use module::{Module, ModuleCtx};
 pub use person::{

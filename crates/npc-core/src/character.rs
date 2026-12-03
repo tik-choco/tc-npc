@@ -36,19 +36,21 @@ pub struct CharacterSheet {
 /// already has — which is exactly what `"sprite"` then did.
 ///
 /// `file` names an entry in the library `kind` selects — a `.vrm` in
-/// `{data_dir}/vrm/` ([`crate::vrm`]) or a `.png` sheet in
-/// `{data_dir}/sprites/` ([`crate::sprite`]) — rather than embedding it: the
+/// `{data_dir}/vrm/` ([`crate::vrm`]), a `.png` sheet in
+/// `{data_dir}/sprites/` ([`crate::sprite`]), or a model folder in
+/// `{data_dir}/live2d/` ([`crate::live2d`]) — rather than embedding it: the
 /// folder is the library, so a character just points at one of its entries.
 /// A dangling pointer — the character names a file the folder no longer has
 /// — is not an error anywhere; the UI falls back to the plain initial
 /// avatar, which is also what a character with no avatar at all gets.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Avatar {
-    /// `"vrm"` or `"sprite"`. An unrecognised value is treated as `"vrm"`
-    /// by the resolver rather than rejected, so a file written by a newer
-    /// build degrades to "not found" instead of failing.
+    /// `"vrm"`, `"sprite"` or `"live2d"`. An unrecognised value is treated
+    /// as `"vrm"` by the resolver rather than rejected, so a file written by
+    /// a newer build degrades to "not found" instead of failing.
     pub kind: String,
-    /// File name (with extension) inside the library `kind` selects.
+    /// File name (with extension) inside the library `kind` selects; for
+    /// `"live2d"`, the model's folder name.
     pub file: String,
 }
 

@@ -12,8 +12,10 @@
 // the avatar in the チャット tab; the two stay in step with no extra wiring.
 import { useEffect, useState } from "preact/hooks";
 import { Frame, Image as ImageIcon, Loader2, MessageCircle, Mic, MicOff, Subtitles, Volume2 } from "lucide-preact";
+import { Live2dStage } from "../components/Live2dStage";
 import { SpriteStage } from "../components/SpriteStage";
 import { VrmStage } from "../components/VrmStage";
+import { isLive2dAnchor, nextAnchor, type Live2dAnchor } from "../lib/live2d-placement";
 import type { VrmFraming } from "../vrm/stage";
 import type { AffectSnapshot, TtsLineEntry } from "../hooks/useNpcSocket";
 import type { AvatarRef, CharacterRef } from "../lib/types";
@@ -189,6 +191,35 @@ export interface AvatarViewProps {
 const FRAMING_STORAGE_KEY = "tc-npc:avatar-window:framing";
 const BACKDROP_STORAGE_KEY = "tc-npc:avatar-window:backdrop";
 const CAPTIONS_STORAGE_KEY = "tc-npc:avatar-window:captions";
+/** The Live2D counterpart of the VRM framing: where the model is pinned. */
+const LIVE2D_ANCHOR_STORAGE_KEY = "tc-npc:avatar-window:live2d-anchor";
+
+/** Exported for its tests; `loadLive2dAnchor` is the caller. */
+export function live2dAnchorFromStored(raw: string | null): Live2dAnchor {
+  return isLive2dAnchor(raw) ? raw : "bottom";
+}
+
+function loadLive2dAnchor(): Live2dAnchor {
+  try {
+    return live2dAnchorFromStored(localStorage.getItem(LIVE2D_ANCHOR_STORAGE_KEY));
+  } catch {
+    return "bottom";
+  }
+}
+
+function saveLive2dAnchor(anchor: Live2dAnchor): void {
+  try {
+    localStorage.setItem(LIVE2D_ANCHOR_STORAGE_KEY, anchor);
+  } catch {
+    // Non-fatal — the choice just won't be remembered next visit.
+  }
+}
+
+const LIVE2D_ANCHOR_LABEL_KEY: Record<Live2dAnchor, MessageKey> = {
+  bottom: "avatar.window.anchor.bottom",
+  center: "avatar.window.anchor.center",
+  top: "avatar.window.anchor.top",
+};
 
 function isFraming(value: string): value is VrmFraming {
   return value === "bust" || value === "upper" || value === "full";
@@ -311,6 +342,7 @@ export function AvatarView({
   const [backdrop, setBackdrop] = useState<Backdrop>(loadBackdrop);
   const [framing, setFraming] = useState<VrmFraming>(loadFraming);
   const [captionStyle, setCaptionStyle] = useState<CaptionStyle>(loadCaptions);
+  const [live2dAnchor, setLive2dAnchor] = useState<Live2dAnchor>(loadLive2dAnchor);
   /** The shared on/off the status pill and both caption forms gate on. */
   const captions = captionStyle !== "off";
 
@@ -319,6 +351,7 @@ export function AvatarView({
   // so anything that arrives here is renderable — the only question is by
   // which stage. An unrecognised kind draws nothing rather than guessing.
   const sprite = avatar?.kind === "sprite" ? avatar.file : null;
+  const live2d = avatar?.kind === "live2d" ? avatar.file : null;
   const file = avatar?.kind === "vrm" ? avatar.file : null;
   const latestLine = ttsLines.length > 0 ? ttsLines[ttsLines.length - 1].text : "";
   const status = deriveAvatarStatus({ voiceActive, pending, speaking });
@@ -353,7 +386,7 @@ export function AvatarView({
     };
   }, [backdrop]);
 
-  if (!file && !sprite) {
+  if (!file && !sprite && !live2d) {
     return (
       <div class="avatar-window">
         <AvatarDragHandle bare />
@@ -371,27 +404,48 @@ export function AvatarView({
     <div class={`avatar-window${backdropClass}`}>
       <AvatarDragHandle bare />
       <div class="avatar-window-controls">
-        <button
-          type="button"
-          class="btn btn-ghost btn-small"
-          title={t("avatar.window.framing")}
-          onClick={() =>
-            setFraming((f) => {
-              const next = f === "full" ? "upper" : f === "upper" ? "bust" : "full";
-              saveFraming(next);
-              return next;
-            })
-          }
-        >
-          <Frame size={14} />
-          {t(
-            framing === "full"
-              ? "avatar.window.framing.full"
-              : framing === "upper"
-                ? "avatar.window.framing.upper"
-                : "avatar.window.framing.bust",
-          )}
-        </button>
+        {live2d ? (
+          // A Live2D model has no camera to frame; the same slot picks which
+          // edge it is pinned to. Size and fine position are dragged/scrolled
+          // directly on the model (see Live2dStage).
+          <button
+            type="button"
+            class="btn btn-ghost btn-small"
+            title={t("avatar.window.anchor")}
+            onClick={() =>
+              setLive2dAnchor((a) => {
+                const next = nextAnchor(a);
+                saveLive2dAnchor(next);
+                return next;
+              })
+            }
+          >
+            <Frame size={14} />
+            {t(LIVE2D_ANCHOR_LABEL_KEY[live2dAnchor])}
+          </button>
+        ) : (
+          <button
+            type="button"
+            class="btn btn-ghost btn-small"
+            title={t("avatar.window.framing")}
+            onClick={() =>
+              setFraming((f) => {
+                const next = f === "full" ? "upper" : f === "upper" ? "bust" : "full";
+                saveFraming(next);
+                return next;
+              })
+            }
+          >
+            <Frame size={14} />
+            {t(
+              framing === "full"
+                ? "avatar.window.framing.full"
+                : framing === "upper"
+                  ? "avatar.window.framing.upper"
+                  : "avatar.window.framing.bust",
+            )}
+          </button>
+        )}
         <button
           type="button"
           class="btn btn-ghost btn-small"
@@ -456,6 +510,19 @@ export function AvatarView({
           speakingLevelRef={speakingLevelRef}
           emotion={emotion}
           label={character?.name}
+        />
+      ) : live2d ? (
+        // Same inputs again; the anchor stands in for the VRM framing, and
+        // `interactive` lets the model be dragged and scaled in place.
+        <Live2dStage
+          class="avatar-window-stage"
+          file={live2d}
+          speaking={speaking}
+          speakingLevelRef={speakingLevelRef}
+          emotion={emotion}
+          label={character?.name}
+          anchor={live2dAnchor}
+          interactive
         />
       ) : (
         <VrmStage

@@ -10,22 +10,40 @@
 // avatar appear in the チャット tab's avatar layout and the `#/avatar`
 // window.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { Boxes, FolderOpen, Image as ImageIcon, Trash2, UploadCloud, UserCheck, Users, Loader2 } from "lucide-preact";
+import {
+  Boxes,
+  FolderOpen,
+  Image as ImageIcon,
+  Sparkles,
+  Trash2,
+  UploadCloud,
+  UserCheck,
+  Users,
+  Loader2,
+} from "lucide-preact";
 import {
   activateCharacter,
   addSpriteSheet,
   addVrmModel,
+  deleteLive2dModel,
   deleteSpriteSheet,
   deleteVrmModel,
   getCharacters,
+  getLive2dModels,
   getSpriteSheets,
   getVrmModels,
   importCharacter,
   setCharacterAvatar,
   setDefaultAvatar,
+  setLive2dCore,
   spriteSheetUrl,
+  uploadLive2dFile,
+  type Live2dCoreSettings,
+  type Live2dModel,
   type SpriteSheet,
 } from "../lib/api";
+import { Live2dBundleError, modelNameFromFileName, planLive2dBundle } from "../lib/live2d-bundle";
+import { readZip } from "../lib/zip";
 import type { CharacterSummary, VrmModel } from "../lib/types";
 import { Toast, type ToastState } from "../components/Toast";
 import { useI18n } from "../hooks/useI18n";
@@ -257,6 +275,343 @@ function SpriteLibrary({
             );
           })}
         </ul>
+      )}
+    </section>
+  );
+}
+
+/** One file to upload, whichever way the model arrived. */
+interface Live2dSource {
+  path: string;
+  blob: Blob;
+}
+
+/**
+ * The Live2D library: every model folder in the server's Live2D folder, the
+ * selected character's assignment, and the Cubism Core settings.
+ *
+ * A model is a folder (a `.model3.json` plus the files it names by relative
+ * path), so adding one means copying a whole tree. It can be picked as a
+ * folder, or as a zip that is unpacked here in the browser — either way the
+ * files go up one at a time with their paths intact, entry file last (see
+ * lib/live2d-bundle.ts). Copying the folder into place by hand works too.
+ *
+ * Like sheets, a Live2D model is assigned per character only: the standalone
+ * default avatar is a VRM setting (see `SpriteLibrary` for why).
+ *
+ * The Core section is here, next to the models, because it is the one thing
+ * a Live2D model needs that tc-npc doesn't ship: where to fetch Live2D's
+ * runtime from, and whether its licence has been agreed to.
+ */
+function Live2dLibrary({
+  target,
+  assignedFile,
+  onAssigned,
+  onToast,
+  t,
+}: {
+  target: CharacterSummary | null;
+  assignedFile: string | null;
+  onAssigned: () => void;
+  onToast: (toast: ToastState) => void;
+  t: Translate;
+}) {
+  const [models, setModels] = useState<Live2dModel[] | null>(null);
+  const [dir, setDir] = useState("");
+  const [core, setCore] = useState<Live2dCoreSettings | null>(null);
+  const [coreDraft, setCoreDraft] = useState("");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+
+  function reload() {
+    getLive2dModels()
+      .then((res) => {
+        setModels(res.models);
+        setDir(res.dir);
+        setCore({ coreUrl: res.coreUrl, defaultCoreUrl: res.defaultCoreUrl, coreAccepted: res.coreAccepted });
+        setCoreDraft(res.coreUrl);
+        setLoadError(null);
+      })
+      .catch((err) => setLoadError(err instanceof Error ? err.message : String(err)));
+  }
+
+  useEffect(reload, []);
+
+  function bundleErrorMessage(err: unknown): string {
+    if (err instanceof Live2dBundleError) {
+      return t(err.code === "no-model" ? "live2d.error.noModel" : "live2d.error.multipleModels");
+    }
+    return err instanceof Error ? err.message : String(err);
+  }
+
+  async function uploadSources(sources: Live2dSource[], fallbackName: string, nameFromTopDir: boolean) {
+    const plan = planLive2dBundle(sources, fallbackName, nameFromTopDir);
+    if (models?.some((m) => m.name === plan.model) && !window.confirm(t("live2d.overwriteConfirm", { name: plan.model }))) {
+      return;
+    }
+    setProgress({ done: 0, total: plan.files.length });
+    for (const [index, file] of plan.files.entries()) {
+      await uploadLive2dFile(plan.model, file.path, file.source.blob);
+      setProgress({ done: index + 1, total: plan.files.length });
+    }
+    reload();
+    // A finished upload can make a dangling reference resolve.
+    onAssigned();
+    onToast({ kind: "success", message: t("live2d.toast.added", { name: plan.model }) });
+  }
+
+  async function run(task: () => Promise<void>) {
+    setBusy(true);
+    try {
+      await task();
+    } catch (err) {
+      onToast({ kind: "error", message: bundleErrorMessage(err) });
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
+  }
+
+  function handleFolder(files: FileList) {
+    const list = Array.from(files);
+    if (list.length === 0) return;
+    void run(() =>
+      uploadSources(
+        list.map((f) => ({ path: f.webkitRelativePath || f.name, blob: f })),
+        "live2d",
+        true,
+      ),
+    );
+  }
+
+  function handleZip(file: File) {
+    if (!file.name.toLowerCase().endsWith(".zip")) {
+      onToast({ kind: "error", message: t("live2d.error.notZip") });
+      return;
+    }
+    void run(async () => {
+      const entries = await readZip(await file.arrayBuffer());
+      await uploadSources(
+        entries.map((e) => ({ path: e.path, blob: new Blob([e.data as BlobPart]) })),
+        modelNameFromFileName(file.name),
+        false,
+      );
+    });
+  }
+
+  function handleAssign(model: Live2dModel) {
+    if (!target) return;
+    void run(async () => {
+      await setCharacterAvatar(target.id, model.name, "live2d");
+      reload();
+      onAssigned();
+      onToast({ kind: "success", message: t("live2d.toast.assigned") });
+    });
+  }
+
+  function handleDelete(model: Live2dModel) {
+    if (!window.confirm(t("live2d.deleteConfirm", { name: model.name }))) return;
+    void run(async () => {
+      await deleteLive2dModel(model.name);
+      reload();
+      onAssigned();
+      onToast({ kind: "success", message: t("live2d.toast.deleted", { name: model.name }) });
+    });
+  }
+
+  function saveCore(update: { url?: string; accepted?: boolean }) {
+    void run(async () => {
+      const next = await setLive2dCore(update);
+      setCore(next);
+      setCoreDraft(next.coreUrl);
+      onToast({ kind: "success", message: t("live2d.core.toast.saved") });
+    });
+  }
+
+  return (
+    <section class="characters-list-section">
+      <h2 class="characters-list-title">
+        <Sparkles size={16} />
+        {t("live2d.title")}
+      </h2>
+      <p class="vrm-desc">{t("live2d.desc")}</p>
+      {dir && (
+        <p class="vrm-dir">
+          <FolderOpen size={13} />
+          <code>{dir}</code>
+        </p>
+      )}
+
+      <div
+        class={`import-dropzone${dragOver ? " import-dropzone--active" : ""}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOver(false);
+          const file = e.dataTransfer?.files?.[0];
+          if (file) handleZip(file);
+        }}
+      >
+        <UploadCloud size={18} />
+        <div>
+          <div class="import-dropzone-title">{t("live2d.drop.title")}</div>
+          <div class="import-dropzone-sub">
+            {progress ? t("live2d.uploading", { done: progress.done, total: progress.total }) : t("live2d.drop.sub")}
+          </div>
+        </div>
+        <label class="button button--ghost">
+          {t("live2d.addFolder")}
+          <input
+            type="file"
+            multiple
+            hidden
+            disabled={busy}
+            // `webkitdirectory` turns the picker into a folder picker and
+            // fills in each file's path relative to the picked folder. Set
+            // as a plain attribute: it isn't in every JSX typing.
+            ref={(el) => el?.setAttribute("webkitdirectory", "")}
+            onChange={(e) => {
+              const input = e.currentTarget as HTMLInputElement;
+              if (input.files) handleFolder(input.files);
+              input.value = "";
+            }}
+          />
+        </label>
+        <label class="button button--ghost">
+          {t("live2d.addZip")}
+          <input
+            type="file"
+            accept=".zip,application/zip"
+            hidden
+            disabled={busy}
+            onChange={(e) => {
+              const input = e.currentTarget as HTMLInputElement;
+              const file = input.files?.[0];
+              if (file) handleZip(file);
+              input.value = "";
+            }}
+          />
+        </label>
+      </div>
+
+      {!target && <p class="vrm-usage">{t("live2d.needsCharacter")}</p>}
+      {target && <p class="vrm-usage">{t("live2d.usedBy", { name: target.name })}</p>}
+
+      {loadError && <p class="form-error">{loadError}</p>}
+
+      {models && models.length === 0 && <p class="empty-state-description">{t("live2d.empty")}</p>}
+
+      {models && models.length > 0 && (
+        <ul class="vrm-list">
+          {models.map((model) => {
+            const inUse = assignedFile === model.name;
+            return (
+              <li key={model.name} class={`vrm-item${inUse ? " vrm-item--current" : ""}`}>
+                <div class="vrm-item-main">
+                  <div class="vrm-item-name">{model.name}</div>
+                  <div class="vrm-item-meta">
+                    {model.entry} · {formatBytes(model.size)}
+                  </div>
+                </div>
+                {inUse ? (
+                  <span class="vrm-item-badge">
+                    <UserCheck size={13} />
+                    {t("live2d.assigned")}
+                  </span>
+                ) : (
+                  target && (
+                    <button
+                      type="button"
+                      class="button button--ghost"
+                      disabled={busy}
+                      onClick={() => handleAssign(model)}
+                    >
+                      {t("live2d.assign")}
+                    </button>
+                  )
+                )}
+                <button
+                  type="button"
+                  class="button button--icon"
+                  disabled={busy}
+                  title={t("live2d.deleteConfirm", { name: model.name })}
+                  onClick={() => handleDelete(model)}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {core && (
+        <div class="live2d-core">
+          <div class="live2d-core-title">{t("live2d.core.title")}</div>
+          <p class="vrm-desc">{t("live2d.core.desc")}</p>
+          <label class="live2d-core-field">
+            <span>{t("live2d.core.url")}</span>
+            <input
+              type="url"
+              value={coreDraft}
+              disabled={busy}
+              placeholder={core.defaultCoreUrl}
+              onInput={(e) => setCoreDraft((e.currentTarget as HTMLInputElement).value)}
+            />
+          </label>
+          <div class="live2d-core-actions">
+            <button
+              type="button"
+              class="button button--ghost"
+              disabled={busy || coreDraft.trim() === core.coreUrl}
+              onClick={() => saveCore({ url: coreDraft.trim() })}
+            >
+              {t("live2d.core.save")}
+            </button>
+            <button
+              type="button"
+              class="button button--ghost"
+              disabled={busy || core.coreUrl === core.defaultCoreUrl}
+              onClick={() => saveCore({ url: "" })}
+            >
+              {t("live2d.core.reset")}
+            </button>
+          </div>
+          <p class="vrm-usage">{t("live2d.core.reloadNote")}</p>
+          <div class="live2d-core-actions">
+            <span class={`badge${core.coreAccepted ? " badge--success" : ""}`}>
+              {t(core.coreAccepted ? "live2d.core.accepted" : "live2d.core.notAccepted")}
+            </span>
+            <a href={t("live2d.consent.licenseUrl")} target="_blank" rel="noreferrer noopener">
+              {t("live2d.consent.licenseLink")}
+            </a>
+            {core.coreAccepted ? (
+              <button
+                type="button"
+                class="button button--ghost"
+                disabled={busy}
+                onClick={() => saveCore({ accepted: false })}
+              >
+                {t("live2d.core.withdraw")}
+              </button>
+            ) : (
+              <button
+                type="button"
+                class="button button--ghost"
+                disabled={busy}
+                onClick={() => saveCore({ accepted: true })}
+              >
+                {t("live2d.consent.agree")}
+              </button>
+            )}
+          </div>
+        </div>
       )}
     </section>
   );
@@ -742,7 +1097,7 @@ export function CharactersView() {
                 <div class="character-row-main">
                   <span class="character-row-name">{c.name}</span>
                   <span class="character-row-id">
-                    {c.avatar?.kind === "vrm" ? c.avatar.file : t("vrm.notAssigned")}
+                    {c.avatar?.file ? c.avatar.file : t("vrm.notAssigned")}
                   </span>
                 </div>
                 {c.active ? (
@@ -781,6 +1136,14 @@ export function CharactersView() {
       <SpriteLibrary
         target={target}
         assignedFile={target?.avatar?.kind === "sprite" ? target.avatar.file : null}
+        onAssigned={reload}
+        onToast={setToast}
+        t={t}
+      />
+
+      <Live2dLibrary
+        target={target}
+        assignedFile={target?.avatar?.kind === "live2d" ? target.avatar.file : null}
         onAssigned={reload}
         onToast={setToast}
         t={t}

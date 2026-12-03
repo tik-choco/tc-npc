@@ -15,6 +15,7 @@
 import * as THREE from "three";
 import type { VRM } from "@pixiv/three-vrm";
 import type { SpeakingLevelReading } from "./level";
+import { createMouthFollower } from "../lib/mouth";
 
 /** The VRM standard expression presets this animator can drive. */
 export type EmotionName = "neutral" | "happy" | "angry" | "sad" | "relaxed" | "surprised";
@@ -39,44 +40,10 @@ const EMOTION_EASE_RATE = 6;
 
 // --- Level-driven mouth (see SpeakingLevelMessage in lib/types.ts). ---
 //
-// `speakingLevel` frames land roughly every 50ms; this animator's update()
-// runs once per rendered frame (~60Hz), so most ticks see the exact same
-// reading the previous tick did. "Is there a live feed?" is therefore
-// answered by the reading's `seq` (see vrm/level.ts), never by comparing
-// `level` — silence and a clamped-loud passage both send genuine runs of
-// identical values, and treating those as a stall would flap the mouth
-// through the very silences it should stay shut for.
-//
-// LEVEL_STALE_SECONDS is how long we go without a new `seq` before deciding
-// there is no feed at all (the server predates this frame, or it stalled
-// mid-line) and falling back to the fixed sine cadence, rather than leaving
-// the mouth frozen at its last opening for the rest of the line. 5x the
-// nominal cadence absorbs ordinary jitter (a slow tick, a delayed frame)
-// without waiting long enough for a genuinely stuck feed to read as a frozen
-// mouth for multiple words.
-const LEVEL_FRAME_INTERVAL = 0.05;
-const LEVEL_STALE_SECONDS = LEVEL_FRAME_INTERVAL * 5;
-
-// Envelope-follower rates for the level-driven mouth, tuned like a
-// compressor: attack is faster than release, so the mouth snaps open on a
-// vowel/plosive onset but eases shut a touch slower. A single symmetric
-// smoothing rate reads noticeably more robotic on percussive speech than
-// this asymmetric one does.
-const LEVEL_ATTACK_RATE = 22;
-const LEVEL_RELEASE_RATE = 10;
-
-// Raw loudness spends most of a sentence in the low-mid range with only
-// occasional peaks, so mapping it straight to openness leaves the mouth
-// looking like it barely moves. A gamma < 1 lifts the mid-range into a
-// livelier-looking openness while both ends of the range still hit fully
-// closed/open.
-const LEVEL_GAMMA = 0.7;
-
-// A little high-frequency flutter layered on top of the level-driven
-// openness so it doesn't read as a linear volume meter mapped onto a jaw —
-// scaled by the current openness so it never invents motion out of silence.
-const LEVEL_WOBBLE_AMOUNT = 0.12;
-const LEVEL_WOBBLE_RATE = 24;
+// The envelope follower itself lives in lib/mouth.ts, shared with the Live2D
+// stage so both kinds of avatar open their mouths on the same curve; see
+// that module for why liveness comes from the reading's `seq` and how the
+// fallback cadence kicks in when no reading arrives.
 
 // Head gaze-follow: how far the neck is allowed to turn toward the camera
 // before it just holds the limit (the body never turns with it), and how
@@ -165,14 +132,7 @@ export function createVrmAnimator(vrm: VRM, lookAtTarget?: THREE.Object3D): VrmA
   let blinkPhaseElapsed = 0;
 
   let idleElapsed = 0;
-  let mouthElapsed = 0;
-  let mouthWeight = 0;
-  // Envelope-followed openness derived from the loudness readings, plus the
-  // `seq` of the last one seen. `-1` is not a legal seq (it counts up from
-  // 0), so it reliably reads as "no reading has arrived yet".
-  let smoothedLevel = 0;
-  let lastLevelSeq = -1;
-  let timeSinceLevel = Number.POSITIVE_INFINITY;
+  const mouth = createMouthFollower();
 
   // Gaze-follow state: current damped yaw/pitch offset applied on top of the
   // idle head rotation, plus scratch objects reused every frame (this runs
@@ -298,56 +258,7 @@ export function createVrmAnimator(vrm: VRM, lookAtTarget?: THREE.Object3D): VrmA
 
       // --- Mouth movement while speaking. ---
       if (mouthExpression) {
-        if (speaking) {
-          mouthElapsed += deltaSeconds;
-
-          // Guard against a malformed/out-of-range frame before it can poison
-          // the envelope follower below (a NaN, once mixed in via the
-          // exponential blend, never recovers on its own).
-          const safeLevel = Number.isFinite(level.level) ? THREE.MathUtils.clamp(level.level, 0, 1) : 0;
-
-          // Liveness comes from `seq`, which counts readings rather than
-          // describing them, so a run of identical loudnesses still reads as
-          // a live feed. Silence is exactly such a run — and it is the case
-          // that matters most, since falling back there would animate a
-          // mouth through a pause.
-          if (level.seq !== lastLevelSeq) {
-            lastLevelSeq = level.seq;
-            timeSinceLevel = 0;
-          } else {
-            timeSinceLevel += deltaSeconds;
-          }
-
-          if (timeSinceLevel <= LEVEL_STALE_SECONDS) {
-            // Track the level's envelope with asymmetric attack/release
-            // (see LEVEL_ATTACK_RATE/LEVEL_RELEASE_RATE above), then reshape
-            // it and add a subtle proportional wobble so it reads as a mouth
-            // rather than a meter needle (see LEVEL_GAMMA/LEVEL_WOBBLE_*).
-            const rate = safeLevel > smoothedLevel ? LEVEL_ATTACK_RATE : LEVEL_RELEASE_RATE;
-            smoothedLevel += (safeLevel - smoothedLevel) * (1 - Math.exp(-rate * deltaSeconds));
-            const shaped = Math.pow(THREE.MathUtils.clamp(smoothedLevel, 0, 1), LEVEL_GAMMA);
-            const wobble = shaped * LEVEL_WOBBLE_AMOUNT * Math.sin(mouthElapsed * LEVEL_WOBBLE_RATE);
-            mouthWeight = THREE.MathUtils.clamp(shaped + wobble, 0, 1);
-          } else {
-            // No live level in the last LEVEL_STALE_SECONDS: either the
-            // server predates `speakingLevel` or the feed has stalled mid-
-            // line. Fall back to the original fixed two-sine cadence rather
-            // than leaving the mouth frozen at whatever it last showed.
-            const target = 0.5 + 0.35 * Math.sin(mouthElapsed * 17) + 0.15 * Math.sin(mouthElapsed * 5.3);
-            mouthWeight = THREE.MathUtils.clamp(mouthWeight + (target - mouthWeight) * 0.5, 0, 1);
-          }
-        } else {
-          mouthWeight = Math.max(0, mouthWeight - deltaSeconds * 6);
-          // Each speaking bout starts by assuming no level has arrived yet
-          // (rather than inheriting the previous bout's reading), so a new
-          // line falls back to the sine cadence until its own
-          // `speakingLevel` frames actually land instead of momentarily
-          // reusing a stale envelope from the line before it.
-          smoothedLevel = 0;
-          lastLevelSeq = -1;
-          timeSinceLevel = Number.POSITIVE_INFINITY;
-        }
-        setExpr(mouthExpression, mouthWeight);
+        setExpr(mouthExpression, mouth.update(deltaSeconds, speaking, level));
       }
 
       // --- Emotion expression: ease the active emotion's weight toward 1

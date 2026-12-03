@@ -1,4 +1,5 @@
 import { migrateConfigDocument } from "./llm-config";
+import { live2dUploadUrl } from "./live2d-bundle";
 import type { MistSyncStatus, MistRooms } from "./mist-status";
 // Thin REST client for the tc-npc server (same origin as the WS endpoint —
 // see vite.config.ts's dev proxy for the local-dev equivalent).
@@ -86,14 +87,14 @@ export function activateCharacter(id: string): Promise<void> {
 /**
  * Point a character at a body in one of the server's libraries, or clear the
  * assignment with `file: null`. `kind` selects the library: a `.vrm` model
- * (the default) or a `.png` sprite sheet. The file has to already be in the
- * matching folder — the server rejects a name that isn't there rather than
- * storing a reference that could never resolve.
+ * (the default), a `.png` sprite sheet, or a Live2D model folder. The file
+ * has to already be in the matching folder — the server rejects a name that
+ * isn't there rather than storing a reference that could never resolve.
  */
 export function setCharacterAvatar(
   id: string,
   file: string | null,
-  kind: "vrm" | "sprite" = "vrm",
+  kind: "vrm" | "sprite" | "live2d" = "vrm",
 ): Promise<CharacterSummary> {
   return request(`/api/characters/${encodeURIComponent(id)}/avatar`, {
     method: "PUT",
@@ -137,6 +138,57 @@ export function deleteSpriteSheet(file: string): Promise<void> {
 /** Where the browser fetches a sheet's pixels from. */
 export function spriteSheetUrl(file: string): string {
   return `/api/sprites/file/${encodeURIComponent(file)}`;
+}
+
+// --- Live2D model folders ---------------------------------------------
+//
+// `{data_dir}/live2d/<model>/` — one folder per model, holding a Cubism
+// export (`.model3.json` plus the files it names by relative path). A folder
+// copied in by hand is listed; `uploadLive2dFile` is the browser's way of
+// doing that copy one file at a time.
+
+/** One model folder in `{data_dir}/live2d/`. */
+export interface Live2dModel {
+  /** Folder name — the model's identity, and an avatar reference's `file`. */
+  name: string;
+  /** The `.model3.json` to load, relative to the folder. */
+  entry: string;
+  size: number;
+}
+
+/** Where the Cubism Core is fetched from, and whether its licence has been
+ *  agreed to. The Core is never bundled with tc-npc; see Live2dStage. */
+export interface Live2dCoreSettings {
+  coreUrl: string;
+  defaultCoreUrl: string;
+  coreAccepted: boolean;
+}
+
+export function getLive2dModels(): Promise<Live2dCoreSettings & { models: Live2dModel[]; dir: string }> {
+  return request("/api/live2d");
+}
+
+/** Change the Core URL (`""` goes back to the official one) and/or record
+ *  the licence answer. Omitted fields are left as they are. */
+export function setLive2dCore(update: { url?: string; accepted?: boolean }): Promise<Live2dCoreSettings> {
+  return request("/api/live2d/core", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(update),
+  });
+}
+
+/** Write one file of a model, at `path` inside its folder. */
+export function uploadLive2dFile(model: string, path: string, body: Blob): Promise<void> {
+  return request(live2dUploadUrl(model, path), {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body,
+  });
+}
+
+export function deleteLive2dModel(model: string): Promise<void> {
+  return request(`/api/live2d/model/${encodeURIComponent(model)}`, { method: "DELETE" });
 }
 
 // --- VRM model folder -------------------------------------------------

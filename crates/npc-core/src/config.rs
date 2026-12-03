@@ -1208,6 +1208,16 @@ pub struct CharacterConfig {
     /// 本末転倒だった。
     #[serde(default)]
     pub avatar_file: String,
+    /// Live2D の Cubism Core を取得する URL。空なら公式の配布 URL
+    /// ([`crate::live2d::DEFAULT_CORE_URL`])。Core は Live2D 社の使用許諾の
+    /// もとで配布されるため、tc-npc には同梱せず、ブラウザーが実行時に
+    /// ここから読み込む。
+    #[serde(default)]
+    pub live2d_core_url: String,
+    /// Cubism Core の使用許諾に同意済みか。false の間は Core を一切
+    /// 取得せず、Live2D の表示面に同意の確認を出す。
+    #[serde(default)]
+    pub live2d_core_accepted: bool,
 }
 
 // ---------------------------------------------------------------------

@@ -1132,6 +1132,218 @@ pub async fn api_delete_sprite(
 }
 
 // ---------------------------------------------------------------------
+// /api/live2d — the local Live2D model folders
+// ---------------------------------------------------------------------
+
+/// Same split as [`vrm_error_status`]: a name, path or URL the library
+/// refuses is the caller's mistake (400), anything else is ours (500).
+fn live2d_error_status(err: &anyhow::Error) -> StatusCode {
+    let text = err.to_string();
+    let client_mistake = [
+        "invalid live2d model name",
+        "invalid live2d path",
+        "unsupported live2d file type",
+        "invalid live2d core url",
+    ]
+    .iter()
+    .any(|needle| text.contains(needle));
+    if client_mistake {
+        StatusCode::BAD_REQUEST
+    } else {
+        StatusCode::INTERNAL_SERVER_ERROR
+    }
+}
+
+/// The Cubism Core settings as the browser needs them: where to fetch the
+/// Core from, the official default (so the UI can offer to go back to it),
+/// and whether the operator has agreed to the Core's licence yet.
+fn live2d_core_json(config: &npc_core::Config) -> Value {
+    json!({
+        "coreUrl": npc_core::live2d::effective_core_url(&config.character.live2d_core_url),
+        "defaultCoreUrl": npc_core::live2d::DEFAULT_CORE_URL,
+        "coreAccepted": config.character.live2d_core_accepted,
+    })
+}
+
+/// `GET /api/live2d`: every model folder in `{data_dir}/live2d/` (each with
+/// the `.model3.json` it loads from), the folder's path, and the Core
+/// settings. Like the other libraries, a folder copied in by hand appears
+/// here with no import step.
+pub async fn api_list_live2d(State(state): State<AppState>) -> Response {
+    match npc_core::list_live2d_models(&state.ctx.data_dir) {
+        Ok(models) => {
+            let mut body = live2d_core_json(&state.current_config());
+            body["models"] = json!(models);
+            body["dir"] = json!(npc_core::live2d_dir(&state.ctx.data_dir));
+            Json(body).into_response()
+        }
+        Err(err) => error_response(StatusCode::INTERNAL_SERVER_ERROR, err.to_string()),
+    }
+}
+
+/// Body for `PUT /api/live2d/core`. Each field is optional so the licence
+/// prompt can record consent without touching the URL, and the URL field
+/// can be edited without re-asking. An empty `url` goes back to the default.
+#[derive(serde::Deserialize)]
+struct SetLive2dCoreRequest {
+    #[serde(default)]
+    url: Option<String>,
+    #[serde(default)]
+    accepted: Option<bool>,
+}
+
+/// `PUT /api/live2d/core`: change where the Cubism Core is fetched from,
+/// and/or record whether its licence has been agreed to. Stored in the
+/// config file so the answer holds for every window and survives restarts —
+/// a capture-source window shouldn't ask again on every reload.
+pub async fn api_set_live2d_core(State(state): State<AppState>, body: String) -> Response {
+    let req: SetLive2dCoreRequest = match serde_json::from_str(&body) {
+        Ok(r) => r,
+        Err(err) => return error_response(StatusCode::BAD_REQUEST, format!("invalid JSON: {err}")),
+    };
+
+    let mut updated = (*state.current_config()).clone();
+
+    if let Some(url) = req.url {
+        let url = url.trim().to_string();
+        // The default is stored as "" rather than spelled out, so a future
+        // change to the official URL reaches installs that never chose one.
+        let stored = if url.is_empty() || url == npc_core::live2d::DEFAULT_CORE_URL {
+            String::new()
+        } else {
+            if let Err(err) = npc_core::live2d::validate_core_url(&url) {
+                return error_response(live2d_error_status(&err), err.to_string());
+            }
+            url
+        };
+        if let Err(err) = write_character_config_field(&state, "live2d_core_url", json!(stored)) {
+            return error_response(StatusCode::INTERNAL_SERVER_ERROR, err);
+        }
+        updated.character.live2d_core_url = stored;
+    }
+
+    if let Some(accepted) = req.accepted {
+        if let Err(err) = write_character_config_field(&state, "live2d_core_accepted", json!(accepted)) {
+            return error_response(StatusCode::INTERNAL_SERVER_ERROR, err);
+        }
+        updated.character.live2d_core_accepted = accepted;
+    }
+
+    let body = live2d_core_json(&updated);
+    state.set_current_config(updated);
+    Json(body).into_response()
+}
+
+/// `GET /api/live2d/file/:model/*path`: one file of a model, addressed by
+/// its path inside the model folder — which is exactly how a `.model3.json`
+/// names its `.moc3`, textures and motions, so the browser's loader can
+/// resolve every reference relative to the entry file's own URL.
+///
+/// Validated twice over (see [`npc_core::live2d::live2d_file_path`]): the
+/// path must be plain relative segments, and once symlinks are resolved it
+/// must still be inside the model folder. Revalidated on every load with a
+/// size+mtime `ETag`, like the VRM route, so a replaced model shows up on
+/// the next load without re-sending unchanged textures.
+pub async fn api_get_live2d_file(
+    State(state): State<AppState>,
+    Path((model, path)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let rel = path.strip_prefix('/').unwrap_or(&path);
+    let resolved = match npc_core::live2d::live2d_file_path(&state.ctx.data_dir, &model, rel) {
+        Ok(Some(p)) => p,
+        Ok(None) => {
+            return error_response(StatusCode::NOT_FOUND, format!("live2d file not found: {model}/{rel}"))
+        }
+        Err(err) => return error_response(live2d_error_status(&err), err.to_string()),
+    };
+
+    let meta = match std::fs::metadata(&resolved) {
+        Ok(m) => m,
+        Err(err) => return error_response(StatusCode::INTERNAL_SERVER_ERROR, err.to_string()),
+    };
+    let modified = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .unwrap_or_default();
+    let etag = format!("\"{:x}-{:x}-{:x}\"", meta.len(), modified.as_secs(), modified.subsec_nanos());
+
+    let not_modified = headers
+        .get(axum::http::header::IF_NONE_MATCH)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| if_none_match_covers(v, &etag));
+    if not_modified {
+        return (
+            StatusCode::NOT_MODIFIED,
+            [
+                (axum::http::header::ETAG, etag),
+                (axum::http::header::CACHE_CONTROL, VRM_FILE_CACHE_CONTROL.to_string()),
+            ],
+        )
+            .into_response();
+    }
+
+    match std::fs::read(&resolved) {
+        Ok(bytes) => {
+            let mime = mime_guess::from_path(&resolved).first_or_octet_stream();
+            (
+                [
+                    (axum::http::header::CONTENT_TYPE, mime.to_string()),
+                    (axum::http::header::CACHE_CONTROL, VRM_FILE_CACHE_CONTROL.to_string()),
+                    (axum::http::header::ETAG, etag),
+                    (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+                ],
+                bytes,
+            )
+                .into_response()
+        }
+        Err(err) => error_response(StatusCode::INTERNAL_SERVER_ERROR, err.to_string()),
+    }
+}
+
+/// `POST /api/live2d/upload/:model/*path`: write one file of a model into
+/// its folder, keeping the relative path. The キャラ tab sends a model
+/// (picked as a folder, or unpacked from a zip in the browser) one file at
+/// a time, with the `.model3.json` last — so the avatar broadcast that
+/// writing the entry triggers only fires once everything it names is there.
+pub async fn api_upload_live2d_file(
+    State(state): State<AppState>,
+    Path((model, path)): Path<(String, String)>,
+    body: axum::body::Bytes,
+) -> Response {
+    let rel = path.strip_prefix('/').unwrap_or(&path);
+    match npc_core::live2d::save_live2d_file(&state.ctx.data_dir, &model, rel, &body) {
+        Ok(()) => {
+            if rel.to_ascii_lowercase().ends_with(".model3.json") {
+                // Something may already name this model, so finishing its
+                // upload can make an avatar appear — same as adding a VRM.
+                broadcast_avatar(&state);
+            }
+            Json(json!({ "ok": true, "model": model, "path": rel })).into_response()
+        }
+        Err(err) => error_response(live2d_error_status(&err), err.to_string()),
+    }
+}
+
+/// `DELETE /api/live2d/model/:model`: remove a whole model folder.
+/// Characters pointing at it keep their reference, as with the other
+/// libraries — putting the folder back restores the avatar.
+pub async fn api_delete_live2d_model(
+    State(state): State<AppState>,
+    Path(model): Path<String>,
+) -> Response {
+    match npc_core::delete_live2d_model(&state.ctx.data_dir, &model) {
+        Ok(true) => {
+            broadcast_avatar(&state);
+            Json(json!({ "ok": true })).into_response()
+        }
+        Ok(false) => error_response(StatusCode::NOT_FOUND, format!("live2d model not found: {model}")),
+        Err(err) => error_response(live2d_error_status(&err), err.to_string()),
+    }
+}
+
+// ---------------------------------------------------------------------
 // /api/sound — the local chime/BGM folder
 // ---------------------------------------------------------------------
 
@@ -1197,9 +1409,10 @@ pub async fn api_reveal_sound_folder(State(state): State<AppState>) -> Response 
 struct SetAvatarRequest {
     #[serde(default)]
     file: Option<String>,
-    /// Which library `file` names: `"sprite"` for a sheet, anything else
-    /// (including omitted) for a VRM. Defaulting to VRM keeps every caller
-    /// written before sheets existed working unchanged.
+    /// Which library `file` names: `"sprite"` for a sheet, `"live2d"` for a
+    /// Live2D model folder, anything else (including omitted) for a VRM.
+    /// Defaulting to VRM keeps every caller written before sheets existed
+    /// working unchanged.
     #[serde(default)]
     kind: Option<String>,
 }
@@ -1237,6 +1450,18 @@ pub async fn api_set_character_avatar(
         }
         character.avatar = Some(npc_core::Avatar {
             kind: "sprite".to_string(),
+            file: file.to_string(),
+        });
+    } else if req.kind.as_deref() == Some("live2d") {
+        match npc_core::live2d_model_exists(&state.ctx.data_dir, file) {
+            Ok(true) => {}
+            Ok(false) => {
+                return error_response(StatusCode::NOT_FOUND, format!("live2d model not found: {file}"))
+            }
+            Err(err) => return error_response(live2d_error_status(&err), err.to_string()),
+        }
+        character.avatar = Some(npc_core::Avatar {
+            kind: "live2d".to_string(),
             file: file.to_string(),
         });
     } else {
@@ -2435,6 +2660,191 @@ mod tests {
 
         let list = response_json(api_list_schedule_profiles(State(state.clone())).await).await;
         assert!(list.as_array().unwrap().is_empty());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // -------------------------------------------------------------
+    // /api/live2d
+    // -------------------------------------------------------------
+
+    fn temp_live2d_data_dir(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("npc-server-live2d-{name}-{}", uuid::Uuid::new_v4()))
+    }
+
+    fn live2d_path(model: &str, rel: &str) -> Path<(String, String)> {
+        Path((model.to_string(), rel.to_string()))
+    }
+
+    #[tokio::test]
+    async fn live2d_upload_then_list_and_serve_keeps_relative_paths() {
+        let dir = temp_live2d_data_dir("roundtrip");
+        let state = test_app_state(dir.clone());
+
+        let texture = api_upload_live2d_file(
+            State(state.clone()),
+            live2d_path("rin", "rin.2048/texture_00.png"),
+            axum::body::Bytes::from_static(b"png-bytes"),
+        )
+        .await;
+        assert_eq!(texture.status(), StatusCode::OK);
+        let entry = api_upload_live2d_file(
+            State(state.clone()),
+            live2d_path("rin", "rin.model3.json"),
+            axum::body::Bytes::from_static(b"{\"Version\":3}"),
+        )
+        .await;
+        assert_eq!(entry.status(), StatusCode::OK);
+
+        let list = response_json(api_list_live2d(State(state.clone())).await).await;
+        assert_eq!(list["models"][0]["name"], "rin");
+        assert_eq!(list["models"][0]["entry"], "rin.model3.json");
+        assert_eq!(list["coreUrl"], npc_core::live2d::DEFAULT_CORE_URL);
+        assert_eq!(list["coreAccepted"], false);
+
+        let served = api_get_live2d_file(
+            State(state.clone()),
+            live2d_path("rin", "rin.2048/texture_00.png"),
+            HeaderMap::new(),
+        )
+        .await;
+        assert_eq!(served.status(), StatusCode::OK);
+        assert_eq!(served.headers()[axum::http::header::CONTENT_TYPE], "image/png");
+        let etag = served.headers()[axum::http::header::ETAG].clone();
+        let bytes = axum::body::to_bytes(served.into_body(), usize::MAX).await.unwrap();
+        assert_eq!(&bytes[..], b"png-bytes");
+
+        // A revalidation with the tag it was given costs no body.
+        let mut headers = HeaderMap::new();
+        headers.insert(axum::http::header::IF_NONE_MATCH, etag);
+        let again =
+            api_get_live2d_file(State(state.clone()), live2d_path("rin", "rin.2048/texture_00.png"), headers).await;
+        assert_eq!(again.status(), StatusCode::NOT_MODIFIED);
+
+        let missing =
+            api_get_live2d_file(State(state.clone()), live2d_path("rin", "nope.png"), HeaderMap::new()).await;
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Every path arrives from a URL, so traversal attempts must be refused
+    /// as bad requests and must never reach a file outside the model folder.
+    #[tokio::test]
+    async fn live2d_routes_refuse_paths_that_leave_the_model_folder() {
+        let dir = temp_live2d_data_dir("traversal");
+        let state = test_app_state(dir.clone());
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("config.json"), b"{}").unwrap();
+        npc_core::live2d::save_live2d_file(&dir, "rin", "rin.model3.json", b"{}").unwrap();
+
+        for (model, rel) in [
+            ("rin", "../../config.json"),
+            ("rin", "a/../../../config.json"),
+            ("..", "config.json"),
+            ("rin", ".hidden.json"),
+            ("rin", "C:/x.json"),
+        ] {
+            let resp = api_get_live2d_file(State(state.clone()), live2d_path(model, rel), HeaderMap::new()).await;
+            assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "{model}/{rel}");
+        }
+
+        let write = api_upload_live2d_file(
+            State(state.clone()),
+            live2d_path("rin", "../escape.json"),
+            axum::body::Bytes::from_static(b"x"),
+        )
+        .await;
+        assert_eq!(write.status(), StatusCode::BAD_REQUEST);
+        assert!(!npc_core::live2d_dir(&dir).join("escape.json").exists());
+
+        let script = api_upload_live2d_file(
+            State(state.clone()),
+            live2d_path("rin", "payload.js"),
+            axum::body::Bytes::from_static(b"x"),
+        )
+        .await;
+        assert_eq!(script.status(), StatusCode::BAD_REQUEST);
+
+        let delete = api_delete_live2d_model(State(state.clone()), Path("..".to_string())).await;
+        assert_eq!(delete.status(), StatusCode::BAD_REQUEST);
+        assert!(dir.join("config.json").exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn live2d_core_settings_validate_and_persist() {
+        let dir = temp_live2d_data_dir("core");
+        std::fs::create_dir_all(&dir).unwrap();
+        let state = test_app_state(dir.clone());
+
+        let bad = api_set_live2d_core(State(state.clone()), json!({ "url": "javascript:alert(1)" }).to_string()).await;
+        assert_eq!(bad.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(state.current_config().character.live2d_core_url, "");
+
+        let accepted = response_json(
+            api_set_live2d_core(
+                State(state.clone()),
+                json!({ "url": "https://example.invalid/core.js", "accepted": true }).to_string(),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(accepted["coreUrl"], "https://example.invalid/core.js");
+        assert_eq!(accepted["coreAccepted"], true);
+
+        let on_disk: Value = serde_json::from_str(&std::fs::read_to_string(&state.ctx.config_path).unwrap()).unwrap();
+        assert_eq!(on_disk["character"]["live2d_core_url"], "https://example.invalid/core.js");
+        assert_eq!(on_disk["character"]["live2d_core_accepted"], true);
+
+        // An empty URL goes back to the official default, stored as "".
+        let reset = response_json(api_set_live2d_core(State(state.clone()), json!({ "url": "" }).to_string()).await).await;
+        assert_eq!(reset["coreUrl"], npc_core::live2d::DEFAULT_CORE_URL);
+        assert_eq!(reset["coreAccepted"], true);
+        assert_eq!(state.current_config().character.live2d_core_url, "");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn a_character_can_be_assigned_a_live2d_model() {
+        let dir = temp_live2d_data_dir("assign");
+        let state = test_app_state(dir.clone());
+        npc_core::save_character(
+            &dir,
+            &npc_core::Character {
+                id: "c1".to_string(),
+                created_at: String::new(),
+                updated_at: String::new(),
+                sheet: npc_core::CharacterSheet { name: "Rin".to_string(), ..Default::default() },
+                voice_model: None,
+                voice_name: None,
+                avatar: None,
+            },
+        )
+        .unwrap();
+
+        let missing = api_set_character_avatar(
+            State(state.clone()),
+            Path("c1".to_string()),
+            json!({ "file": "rin", "kind": "live2d" }).to_string(),
+        )
+        .await;
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+
+        npc_core::live2d::save_live2d_file(&dir, "rin", "rin.model3.json", b"{}").unwrap();
+        let assigned = response_json(
+            api_set_character_avatar(
+                State(state.clone()),
+                Path("c1".to_string()),
+                json!({ "file": "rin", "kind": "live2d" }).to_string(),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(assigned["avatar"]["kind"], "live2d");
+        assert_eq!(assigned["avatar"]["file"], "rin");
 
         let _ = std::fs::remove_dir_all(&dir);
     }

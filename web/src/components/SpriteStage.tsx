@@ -6,10 +6,11 @@
 // display mode that works when the other one can't, and the one a character
 // with no model of its own can still use.
 //
-// The two stages are deliberately interchangeable from the caller's side:
-// `AvatarView` picks between them on the avatar reference's `kind` and hands
-// over the same `speaking`/`speakingLevelRef`/`emotion` inputs. Anything
-// added to that contract should land on both, or on neither.
+// The stages — this one, `VrmStage` and `Live2dStage` — are deliberately
+// interchangeable from the caller's side: `AvatarView` picks between them on
+// the avatar reference's `kind` and hands over the same
+// `speaking`/`speakingLevelRef`/`emotion` inputs. Anything added to that
+// contract should land on all of them, or on none.
 //
 // ## Sheet convention
 //

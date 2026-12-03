@@ -450,6 +450,45 @@ that never show an avatar don't download it), which is also where lip-sync is
 driven from — see the `speaking` frame under
 [Voice cascade](#voice-cascade-npc-speech).
 
+### Avatars (Live2D)
+
+`avatar: {kind: "live2d", file}` names a model **folder** in
+`{data_dir}/live2d/` (`npc_core::live2d`). A Cubism 4/5 export is not one
+file: its `.model3.json` names the `.moc3`, textures, physics, expressions
+and motions by relative path, so the library is one sub-folder per model and
+every file is addressed as model + relative path. A folder is a model when a
+`.model3.json` sits within three levels of it (the shallowest one, first by
+name, is the entry); a folder dropped in by hand is listed like any other
+library entry. Model names and relative paths are validated lexically (no
+`..`, separators of the other kind, drive prefixes, leading dots or control
+characters), and served or written paths are additionally canonicalised and
+must still lie inside the model folder, so a symlink can't lead out of it.
+
+Live2D models are assigned per character, like sprite sheets; the standalone
+`character.avatar_file` stays a VRM.
+
+The browser renders the model with pixi.js 6 + pixi-live2d-display (Cubism 4
+build), loaded as their own chunk (`web/src/live2d/mount.ts`) only when a
+Live2D avatar is shown. The model's `Idle` group loops, and blinking/breathing
+come from the model's own settings; tc-npc adds the mouth (the same envelope
+follower as the VRM mouth, `web/src/lib/mouth.ts`, written to the model's
+`LipSync` parameters, else `ParamMouthOpenY`) and the expression (the same
+`decideEmotion` output as the VRM face, matched to the model's expression
+names by `web/src/lib/live2d-expression.ts`; no match means no expression).
+
+The **Cubism Core** is Live2D Inc.'s proprietary runtime and is never shipped
+— not in the binary, not in `dist`. `config.character.live2d_core_url` (empty
+= the official URL) says where the browser fetches it from, and
+`config.character.live2d_core_accepted` records whether the operator has
+agreed to its licence; until they have, the stage shows a consent prompt and
+fetches nothing. The Core is a page-wide singleton, so a changed URL takes
+effect after a reload, which the stage offers. A failed fetch is shown on the
+Live2D stage only.
+
+Placement in the `#/avatar` window (an anchor — bottom/centre/top — plus a
+dragged offset and a scrolled scale) is kept in `localStorage`, per model and
+anchor, mirroring the VRM camera memory.
+
 ## Person memory
 
 Memories can be tied to an individual, not just to the conversation as a
@@ -617,7 +656,7 @@ not a broadcast.
 
 | Frame            | Fields                                          |
 |-------------------|--------------------------------------------------|
-| `hello`           | `{version, modules, character, avatar?}` — `avatar` is `{kind: "vrm", file}` when one resolves. It is a sibling of `character`, not a field on it: the NPC chats with no character sheet loaded, so the avatar resolves to the active character's own assignment *or* the standalone `config.character.avatar_file` (see [Avatars](#avatars-vrm)) |
+| `hello`           | `{version, modules, character, avatar?}` — `avatar` is `{kind, file}` (`kind` is `"vrm"`, `"sprite"` or `"live2d"`) when one resolves. It is a sibling of `character`, not a field on it: the NPC chats with no character sheet loaded, so the avatar resolves to the active character's own assignment *or* the standalone `config.character.avatar_file` (see [Avatars](#avatars-vrm)) |
 | `chat`            | `{role: "user"\|"assistant", text, ts}`          |
 | `ttsLine`         | `{text, translations?}` — one frame **per sentence**, published by npc-speech as it is about to speak that sentence (not once per reply). Correctly absent while TTS is off: nothing is being read aloud |
 | `sense`           | `{kind: "vision"\|"speech", text, ts}`            |
@@ -665,8 +704,10 @@ not a broadcast.
   publishes `config_updated` on `npc:config`, the same way `PUT /api/config`
   does, so npc-talk swaps the persona live (see [Characters](#characters)).
   No restart.
-- `PUT /api/characters/{id}/avatar` → body `{file}` points the character at a
-  model in the VRM folder; `{file: null}` (or `""`) clears it. The model must
+- `PUT /api/characters/{id}/avatar` → body `{file, kind?}` points the
+  character at a model in the VRM folder (`kind` omitted or `"vrm"`), a sheet
+  (`"sprite"`) or a Live2D model folder (`"live2d"`); `{file: null}` (or
+  `""`) clears it. The model must
   already be in the folder — a name that isn't there is a 404 rather than a
   stored reference that could never resolve.
 - `GET /api/vrm` → `{models: [{file, name, size}], dir, default}` — a listing
@@ -692,6 +733,22 @@ not a broadcast.
   (`MAX_VRM_UPLOAD_BYTES`, 200 MB) — the 2 MB default won't pass a model.
 - `DELETE /api/vrm/{file}`. Characters pointing at the deleted model keep the
   reference: restoring the file restores the avatar.
+- `GET /api/live2d` → `{models: [{name, entry, size}], dir, coreUrl,
+  defaultCoreUrl, coreAccepted}` — the model folders in `{data_dir}/live2d/`
+  (each with the `.model3.json` it loads from) and the Cubism Core settings.
+- `PUT /api/live2d/core` → body `{url?, accepted?}` changes the Core URL (an
+  empty one goes back to the official URL; only absolute `http(s)` URLs are
+  accepted) and/or records the licence answer. Written to the config file.
+- `GET /api/live2d/file/{model}/{*path}` → one file of a model, by its path
+  inside the model folder, with the same `ETag`/`no-cache` handling as the VRM
+  route. Invalid names or paths are a `400`.
+- `POST /api/live2d/upload/{model}/{*path}` (raw bytes) writes one file of a
+  model, creating folders as needed. Only the file types a Cubism export
+  contains are accepted (`json`, `moc3`, images, sounds), 64 MB per file. The
+  キャラ tab uploads a picked folder or an unpacked zip file by file with the
+  `.model3.json` last; writing the entry broadcasts `avatar`.
+- `DELETE /api/live2d/model/{model}` removes a whole model folder (a
+  symlinked folder only has the link removed).
 - `GET /api/sound` → `{sounds: [{file, name, size}], dir}` — a listing of
   `{data_dir}/sound/`, the chime/BGM folder, plus its absolute path. Only the
   formats the playback path can decode (`.wav`, `.mp3`) are listed, so the

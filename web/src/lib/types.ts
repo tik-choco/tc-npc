@@ -2,10 +2,13 @@
 // this in sync with the server side — it is intentionally the single source
 // of truth for frame shapes on the web UI.
 
-/** A 3D model, naming a `.vrm` in the server's model folder
- *  (`{data_dir}/vrm/`). Fetched for display over `/api/vrm/file/:file`. */
+/** The body to display, naming an entry in one of the server's libraries:
+ *  `"vrm"` — a `.vrm` in `{data_dir}/vrm/` (`/api/vrm/file/:file`);
+ *  `"sprite"` — a `.png` sheet in `{data_dir}/sprites/`;
+ *  `"live2d"` — a model folder in `{data_dir}/live2d/` (`file` is the
+ *  folder name; its files come from `/api/live2d/file/:model/*path`).
+ *  Any other kind is drawn as nothing. */
 export interface AvatarRef {
-  /** Always `"vrm"` today; tagged so another avatar kind could be added. */
   kind: string;
   file: string;
 }

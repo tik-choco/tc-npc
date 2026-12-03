@@ -200,7 +200,9 @@
   },
   "character": {
     "active_id": "",
-    "avatar_file": ""
+    "avatar_file": "",
+    "live2d_core_url": "",
+    "live2d_core_accepted": false
   },
   "mist": {
     "enabled": false,

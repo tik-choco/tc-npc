@@ -37,6 +37,27 @@ English README: [README.md](README.md)
   単体で使え、キャラごとの割り当ても可能。`#/avatar` は同じアバターだけを表示
   する画面で、別ウィンドウとして開ける(画角・背景・カメラ位置はリロードしても
   保持される)
+- **Live2Dアバター**: Cubism 4/5 のモデルも表示できる。書き出したフォルダー
+  (`.model3.json` と、`.moc3`・テクスチャ・モーションなどの参照ファイル一式。
+  相対パスはそのまま)を `~/.tc-npc/live2d/<モデル名>/` に置くか、キャラタブから
+  フォルダーまたは `.zip` で追加し、キャラに割り当てる。`Idle` モーションの
+  繰り返し、まばたき、呼吸はモデルの設定に従い、口はTTSの音量に追従する。
+  感情モデルの表情は、モデルに名前の合う表情(例: `Smile`、`Angry`、`笑顔`)が
+  あればそれを使う。`#/avatar` の画面では、ドラッグで移動、ホイールで拡大縮小、
+  ダブルクリックで元に戻せ、「配置」ボタンで下寄せ・中央・上寄せを切り替えられる
+  (どれもリロードしても保持される)
+  - **Cubism Core の使用許諾**: Live2D モデルの表示には Live2D 社の Cubism Core
+    が必要だが、Core は Live2D 社のプロプライエタリなソフトウェアのため tc-npc
+    には**同梱していない**。初めて Live2D モデルを表示するときに
+    [Live2D Proprietary Software 使用許諾契約](https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_jp.html)
+    への同意を確認し、同意後にブラウザーが Core を読み込む。読み込み先は既定で
+    公式の URL で、キャラタブで変更できる(自分で配置した Core など)。Core を
+    読み込めないときはアバターの場所にエラーを表示し、ほかの機能には影響しない。
+    Live2D モデル自体にもそれぞれ利用規約があるので、使用や配信の前に確認すること
+  - 描画には [pixi.js](https://github.com/pixijs/pixijs) (MIT) と
+    [pixi-live2d-display](https://github.com/guansss/pixi-live2d-display)
+    (MIT。Live2D Cubism Framework を Live2D Open Software License のもとで含む)
+    を使う。どちらも Live2D アバターを表示するときにだけ読み込まれる
 - **mist (オプション機能)**: `mist` cargo featureで mistlib (P2P) を組み込み、
   tc-townのキャラクターカタログルームに接続。既定では無効
 
