@@ -1,6 +1,6 @@
 import { useI18n } from "../hooks/useI18n";
 import { aiTranslate } from "../lib/ai-messages";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { Check, ChevronDown, Copy, Plus } from "lucide-preact";
 import { createProvider, deleteProvider, patchProvider, providerKind, roomIdFromBaseUrl,
   networkProviderBaseUrl, type LlmProviderV1 } from "@tik-choco/mistai/llm-config";
@@ -17,16 +17,18 @@ export function CommitField({ label, value, commit, password = false }: {
   label: string; value: string; commit(value: string): string | void; password?: boolean;
 }) {
   const { lang } = useI18n(), t = aiTranslate(lang);
+  const errorId = useId();
   const [draft, setDraft] = useState(value), [error, setError] = useState(""), [saved, setSaved] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const cancelled = useRef(false);
   useEffect(() => setDraft(value), [value]);
   return <label class="ai-commit-field"><span>{label}</span><input aria-label={label} type={password ? "password" : "text"}
-    autoComplete="off" value={draft} aria-invalid={!!error} onInput={event => { setDraft(event.currentTarget.value); setError(""); setSaved(false); }}
+    autoComplete="off" value={draft} aria-invalid={!!error} aria-describedby={error ? errorId : undefined}
+    onInput={event => { setDraft(event.currentTarget.value); setError(""); setSaved(false); }}
     onBlur={event => { if (cancelled.current) { cancelled.current = false; return; } if (event.currentTarget.value !== value) { const result = commit(event.currentTarget.value); setError(result || ""); setSaved(!result); clearTimeout(timer.current); timer.current = setTimeout(() => setSaved(false), 1200); } }}
     onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { event.stopPropagation(); cancelled.current = true; setDraft(value); setError(""); event.currentTarget.blur(); } }} />
-    {error ? <small role="status" class="ai-warning">{error}</small> : saved && <small role="status" class="ai-field-saved">{t("field-saved")}</small>}
+    {error ? <small id={errorId} role="alert" class="ai-warning">{error}</small> : saved && <small role="status" class="ai-field-saved">{t("field-saved")}</small>}
   </label>;
 }
 export function AiSwitch({ checked, label, change }: { checked: boolean; label: string; change(): void }) {
