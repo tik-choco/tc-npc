@@ -423,7 +423,7 @@ const ja = {
   "sound.folder.error": "フォルダを開けませんでした",
   "sound.folder.hint": "チャイム・BGM はこのフォルダに入れた wav / mp3 から選べます: {dir}",
   "sound.loadError": "音声ファイル一覧の読み込みに失敗しました",
-  "sound.empty": "音声ファイルがありません。フォルダに wav / mp3 を入れて再読み込みしてください。",
+  "sound.empty": "音声ファイルがありません。「{folder}」ボタンでフォルダを開き、.wav または .mp3 ファイルを追加してから再読み込みしてください。",
 
   // --- 予定: エクスポート/インポート ---
   "schedule.export": "エクスポート",
@@ -1121,7 +1121,7 @@ const en: Record<MessageKey, string> = {
   "sound.folder.error": "Couldn't open the folder",
   "sound.folder.hint": "Chimes and BGM are picked from the wav / mp3 files in this folder: {dir}",
   "sound.loadError": "Failed to load the sound list",
-  "sound.empty": "No sound files. Drop a wav or mp3 into the folder and reload.",
+  "sound.empty": "No sound files. Use the {folder} button to open the folder, add .wav or .mp3 files, then reload.",
 
   "schedule.export": "Export",
   "schedule.export.tooltip": "Save the current scheduler config as a JSON file",
@@ -1807,7 +1807,7 @@ const zh: Record<MessageKey, string> = {
   "sound.folder.error": "无法打开文件夹",
   "sound.folder.hint": "提示音与背景音乐从该文件夹中的 wav / mp3 文件中选择：{dir}",
   "sound.loadError": "音频文件列表加载失败",
-  "sound.empty": "没有音频文件。请将 wav 或 mp3 放入该文件夹后重新加载。",
+  "sound.empty": "没有音频文件。请点击「{folder}」按钮打开文件夹，添加 .wav 或 .mp3 文件，然后重新加载。",
 
   "schedule.export": "导出",
   "schedule.export.tooltip": "将当前调度器设置保存为JSON文件",

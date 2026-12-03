@@ -1126,7 +1126,6 @@ export function ScheduleView({ speaking, onInterrupt }: { speaking: boolean; onI
           {soundLoadError !== null
             ? `${t("sound.loadError")}: ${soundLoadError}`
             : t("sound.folder.hint", { dir: soundDir })}
-          {soundLoadError === null && sounds.length === 0 && ` — ${t("sound.empty")}`}
         </p>
       )}
 

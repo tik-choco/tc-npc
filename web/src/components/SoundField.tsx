@@ -65,6 +65,15 @@ export function SoundField({
    *  rows, whose fields sit on one line and have never carried captions. */
   showLabel?: boolean;
 }) {
+  if (sounds.length === 0 && value === "") {
+    return (
+      <div class={className}>
+        <span class="schedule-field-label">{label}</span>
+        <span class="field-hint">{t("sound.empty", { folder: t("sound.folder") })}</span>
+      </div>
+    );
+  }
+
   const options = soundOptions(value, sounds, t("sound.none"));
 
   return (
