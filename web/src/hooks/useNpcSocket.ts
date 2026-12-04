@@ -578,6 +578,7 @@ export function useNpcSocket(): UseNpcSocketResult {
           // キャラ tab lights up the チャット tab's avatar layout right away
           // — in this tab and every other open one.
           setAvatar(msg.avatar);
+          if (msg.character !== undefined) setCharacter(msg.character);
           break;
 
         case "error":

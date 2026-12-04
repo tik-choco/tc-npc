@@ -208,6 +208,7 @@ export interface SpeakingLevelMessage {
 export interface AvatarMessage {
   type: "avatar";
   avatar: AvatarRef | null;
+  character?: CharacterRef | null;
 }
 
 export interface StatusMessage {

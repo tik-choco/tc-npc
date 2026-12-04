@@ -768,6 +768,7 @@ fn error_response(status: StatusCode, message: String) -> Response {
 fn broadcast_avatar(state: &AppState) {
     state.hub.broadcast(&crate::protocol::ServerMsg::Avatar {
         avatar: crate::ws::avatar_ref(state),
+        character: crate::ws::character_ref(state),
     });
 }
 

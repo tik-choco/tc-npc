@@ -30,7 +30,7 @@ pub fn module_flags(config: &npc_core::Config) -> ModuleFlags {
     }
 }
 
-fn character_ref(state: &AppState) -> Option<CharacterRef> {
+pub(crate) fn character_ref(state: &AppState) -> Option<CharacterRef> {
     npc_core::active_character(&state.ctx.data_dir, &state.current_config())
         .ok()
         .flatten()

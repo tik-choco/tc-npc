@@ -72,7 +72,7 @@ export function getCharacters(): Promise<CharacterSummary[]> {
 }
 
 /** Body is a tc-town export JSON document, forwarded verbatim. */
-export function importCharacter(data: unknown): Promise<void> {
+export function importCharacter(data: unknown): Promise<Pick<CharacterSummary, "id" | "name">[]> {
   return request("/api/characters/import", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

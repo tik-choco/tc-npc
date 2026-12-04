@@ -1008,6 +1008,7 @@ export function CharactersView({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const [imported, setImported] = useState<{ fileName: string; characters: Pick<CharacterSummary, "id" | "name">[] } | null>(null);
   const [importProblem, setImportProblem] = useState<TcTownExportProblem | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -1040,12 +1041,16 @@ export function CharactersView({
   const target =
     characters?.find((c) => c.id === selectedId) ?? characters?.find((c) => c.active) ?? null;
 
-  async function handleActivate(id: string) {
+  async function handleActivate(id: string, openChat = false) {
     setBusyId(id);
     try {
       await activateCharacter(id);
-      reload();
-      setToast({ kind: "success", message: t("characters.toast.activated") });
+      if (openChat) {
+        window.location.hash = "#/chat";
+      } else {
+        reload();
+        setToast({ kind: "success", message: t("characters.toast.activated") });
+      }
     } catch (err) {
       setToast({ kind: "error", message: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -1054,17 +1059,19 @@ export function CharactersView({
   }
 
   async function handleImportFile(file: File) {
+    if (importing || busyId) return;
     setImporting(true);
     setImportProblem(null);
+    setImported(null);
     try {
       const checked = checkTcTownExport(await file.text());
       if (!checked.ok) {
         setImportProblem(checked);
         return;
       }
-      await importCharacter(checked.data);
+      const characters = await importCharacter(checked.data);
+      setImported({ fileName: file.name, characters });
       reload();
-      setToast({ kind: "success", message: t("characters.toast.imported", { name: file.name }) });
     } catch (err) {
       setToast({ kind: "error", message: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -1091,12 +1098,12 @@ export function CharactersView({
         <UploadCloud size={28} />
         <div class="import-dropzone-text">
           <strong>{t("characters.drop.title")}</strong>
-          <span>{t("characters.drop.sub")}</span>
+          <span>{t("characters.drop.sub", { pick: t("characters.pick") })}</span>
         </div>
         <button
           type="button"
           class="btn btn-ghost btn-small"
-          disabled={importing}
+          disabled={importing || busyId !== null}
           onClick={() => fileInputRef.current?.click()}
         >
           {importing ? <Loader2 size={14} class="spin" /> : <UploadCloud size={14} />}
@@ -1117,6 +1124,23 @@ export function CharactersView({
 
       {importProblem && <ImportProblemAlert problem={importProblem} />}
 
+      {imported && (
+        <div>
+          <p role="status">{t("characters.toast.imported", { name: imported.fileName })}</p>
+          {imported.characters.map(({ id, name }) => (
+            <button
+              key={id}
+              type="button"
+              class="btn btn-ghost btn-small"
+              disabled={busyId !== null}
+              onClick={() => void handleActivate(id, true)}
+            >
+              {t("characters.chatWith", { name })}
+            </button>
+          ))}
+        </div>
+      )}
+
       <section class="characters-list-section">
         <h2 class="characters-list-title">
           <Users size={16} />
@@ -1134,9 +1158,6 @@ export function CharactersView({
         {characters && characters.length === 0 && (
           <div class="empty-state">
             <div class="empty-state-title">{t("characters.empty.title")}</div>
-            <div class="empty-state-description">
-              {t("characters.empty.desc", { pick: t("characters.pick") })}
-            </div>
           </div>
         )}
 
@@ -1166,7 +1187,7 @@ export function CharactersView({
                   <button
                     type="button"
                     class="btn btn-ghost btn-small"
-                    disabled={busyId === c.id}
+                    disabled={busyId !== null || importing}
                     onClick={(e) => {
                       e.stopPropagation();
                       handleActivate(c.id);

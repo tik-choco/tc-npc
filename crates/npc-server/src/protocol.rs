@@ -157,9 +157,13 @@ pub enum ServerMsg {
     /// or a different character was activated. Broadcast so a tab that was
     /// already open picks it up: `hello` carries the avatar only at connect
     /// time, so without this the チャット tab would keep its avatar layout
-    /// disabled until a reload. `avatar` is null when there is none.
+    /// disabled until a reload. This also refreshes the active character name.
+    /// Either field is null when there is no corresponding avatar or character.
     #[serde(rename = "avatar")]
-    Avatar { avatar: Option<AvatarRef> },
+    Avatar {
+        avatar: Option<AvatarRef>,
+        character: Option<CharacterRef>,
+    },
     /// Current state of the cascade voice loop's 開始/停止 switch. Sent to a
     /// client right after `hello` so its toggle starts in the right position,
     /// and broadcast on every change so every open tab agrees.

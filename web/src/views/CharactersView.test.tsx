@@ -8,16 +8,18 @@ const originalLang = getLang();
 afterEach(() => setLang(originalLang));
 
 it.each([
-  ["ja", "キャラクターがありません", "tc-town でキャラクターを JSON (.json) としてエクスポート", "「ファイルを選択」からそのファイルをインポート"],
-  ["en", "No characters yet", "Export a character from tc-town as a JSON (.json) file", "“Choose file” above to import it"],
-  ["zh", "还没有角色", "在 tc-town 中将角色导出为 JSON (.json) 文件", "点击上方的「选择文件」导入"],
-] as const)("explains how to import a first character in %s", (lang, title, exportHint, importHint) => {
+  ["ja", "tc-town でキャラクターを JSON (.json) としてエクスポート", "「ファイルを選択」で開く"],
+  ["en", "Export a character from tc-town as a JSON (.json) file", "use “Choose file”"],
+  ["zh", "在 tc-town 中将角色导出为 JSON (.json) 文件", "点击「选择文件」"],
+] as const)("shows export and import guidance beside the file picker in %s", (lang, exportHint, importHint) => {
   setLang(lang);
-  const html = renderToString(<CharactersView initialCharacters={[]} />);
-  expect(html).toContain(`<div class="empty-state-title">${title}</div>`);
-  const description = html.match(/<div class="empty-state-description">([^<]*)<\/div>/)?.[1];
-  expect(description).toContain(exportHint);
-  expect(description).toContain(importHint);
+  const html = renderToString(
+    <CharactersView initialCharacters={[{ id: "existing", name: "Existing character", active: true }]} />,
+  );
+  const dropzone = html.match(/<section class="import-dropzone">.*?<\/section>/)?.[0];
+  expect(dropzone).toContain(exportHint);
+  expect(dropzone).toContain(importHint);
+  expect(dropzone).toContain('type="file"');
 });
 
 it("shows no import alert before anything was dropped", () => {
