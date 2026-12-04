@@ -13,7 +13,7 @@
 // keep several windows open on different tabs at once; the header nav is
 // therefore rendered as real links, which ctrl/middle-click opens in a new
 // window for free.
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import {
   Bot,
   MessageSquare,
@@ -60,6 +60,7 @@ export function App() {
   const { route, setChatPanel, setChatLayout } = useRoute();
   const tab = route.tab;
   const npc = useNpcSocket();
+  const [chatDraft, setChatDraft] = useState("");
 
   // Name the window after its tab. With several windows open on different
   // tabs — the whole point of routing them — the title bar and taskbar entry
@@ -155,6 +156,8 @@ export function App() {
             onSidebarPanelChange={setChatPanel}
             layout={route.chatLayout}
             onLayoutChange={setChatLayout}
+            draft={chatDraft}
+            setDraft={setChatDraft}
             onSend={(text, speaker) => npc.send({ type: "input", text, speaker })}
             onInterrupt={() => npc.send({ type: "interrupt" })}
             onSuspend={() => npc.send({ type: "suspend" })}

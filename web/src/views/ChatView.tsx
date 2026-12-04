@@ -47,7 +47,7 @@
 // NPC instead of typing, the same way agent-speech works.
 import { Fragment } from "preact";
 import type { RefObject } from "preact";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type StateUpdater } from "preact/hooks";
 import {
   Activity,
   AlertTriangle,
@@ -862,6 +862,8 @@ export interface ChatViewProps {
   /** Transcript-led or avatar-led, routed as the segment after the panel. */
   layout: ChatLayout;
   onLayoutChange: (layout: ChatLayout) => void;
+  draft: string;
+  setDraft: (draft: StateUpdater<string>) => void;
   /** `speaker` names who is talking, which npc-talk uses to key the affect
    *  model per conversation partner. Omitted when the field is left blank. */
   onSend: (text: string, speaker?: string) => void;
@@ -895,6 +897,8 @@ export function ChatView({
   onSidebarPanelChange,
   layout,
   onLayoutChange,
+  draft,
+  setDraft,
   onSend,
   onInterrupt,
   onSuspend,
@@ -904,7 +908,6 @@ export function ChatView({
 }: ChatViewProps) {
   const { lang, t } = useI18n();
   const [preview, setPreview] = useState(false);
-  const [draft, setDraft] = useState("");
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const sidebarId = useId();
   const chatRef = useRef<HTMLDivElement>(null);
