@@ -73,7 +73,8 @@ served on startup.
   via mistlib (P2P). Disabled by default.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the modules,
-bus, and protocol fit together, including a deeper look at person memory.
+bus, and protocol fit together, including a deeper look at person memory
+([日本語](docs/ARCHITECTURE.ja.md) · [简体中文](docs/ARCHITECTURE.zh.md)).
 
 ## Quick start
 

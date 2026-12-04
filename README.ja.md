@@ -64,7 +64,8 @@ English README: [README.md](README.md)
   tc-townのキャラクターカタログルームに接続。既定では無効
 
 モジュール・バス・プロトコルの詳細(人物メモリの仕組みを含む)は
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)(英語)を参照してください。
+[アーキテクチャガイド](docs/ARCHITECTURE.ja.md)を参照してください
+([English](docs/ARCHITECTURE.md) · [简体中文](docs/ARCHITECTURE.zh.md))。
 
 ## クイックスタート
 
@@ -100,7 +101,7 @@ cargo build --release --features desktop
 3. キャラクター一覧で、取り込んだキャラクターの **有効化** を押します。
    名前の横に **有効** と表示されたことを確認してから **チャット** を開きます。
 
-詳しくは[アーキテクチャガイドのキャラクターの節](docs/ARCHITECTURE.md#characters)を参照してください。
+詳しくは[アーキテクチャガイドのキャラクターの節](docs/ARCHITECTURE.ja.md#characters)を参照してください。
 
 ## テスト
 

@@ -1,5 +1,7 @@
 # tc-npc Architecture
 
+English · [日本語](ARCHITECTURE.ja.md) · [简体中文](ARCHITECTURE.zh.md)
+
 `tc-npc` unifies the former Go `agent-talk` / `agent-memory` / `agent-speech`
 / `agent-vision` / `agent-action` / `agent-scheduler` services — previously
 separate processes wired together over Redis pub/sub — plus a web UI server,

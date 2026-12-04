@@ -51,7 +51,8 @@ tc-npc 是一个用 Rust 编写的命令行工具和服务器，可在单个进�
     Live2D Cubism Framework。
 - **mist（可选功能）**：通过 mistlib（P2P）连接到 tc-town 的角色目录房间。默认关闭。
 
-模块、消息总线和协议的详细说明（包括人物记忆）见[架构文档](docs/ARCHITECTURE.md)。
+模块、消息总线和协议的详细说明（包括人物记忆）见[架构文档](docs/ARCHITECTURE.zh.md)
+（[English](docs/ARCHITECTURE.md) · [日本語](docs/ARCHITECTURE.ja.md)）。
 
 ## Quick start
 
@@ -87,7 +88,7 @@ Web 界面的监听地址由 `config.server.addr` 指定，默认为 `http://127
 3. 在角色列表中，点击已导入角色旁的 **启用** 按钮。
    确认该角色名称旁显示 **启用** 标记后，再打开 **聊天**。
 
-详见[架构指南的角色章节](docs/ARCHITECTURE.md#characters)。
+详见[架构指南的角色章节](docs/ARCHITECTURE.zh.md#characters)。
 
 ## Tests
 
