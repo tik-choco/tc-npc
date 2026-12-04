@@ -54,6 +54,7 @@ import {
   ArrowDown,
   Brain,
   Check,
+  ChevronDown,
   Copy,
   Cpu,
   Ear,
@@ -904,6 +905,9 @@ export function ChatView({
   const { lang, t } = useI18n();
   const [preview, setPreview] = useState(false);
   const [draft, setDraft] = useState("");
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const sidebarId = useId();
+  const chatRef = useRef<HTMLDivElement>(null);
   // Who the operator is speaking *as*. Sent along as the turn's `speaker`,
   // which is what npc-talk keys the per-partner affect state on — leave it
   // blank and the NPC keeps talking to whoever it already was. External
@@ -914,6 +918,21 @@ export function ChatView({
   const connected = connectionState === "open";
   const speaker = character?.name ?? t("chat.translation.source.agent");
   const avatar = initialOf(speaker);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const chat = chatRef.current;
+    if (!viewport || !chat) return;
+
+    // Some mobile browsers resize only the visual viewport for the keyboard.
+    const updateInset = () => {
+      const inset = viewport.scale === 1 ? Math.max(0, window.innerHeight - viewport.height) : 0;
+      chat.style.setProperty("--chat-viewport-inset", `${inset}px`);
+    };
+    updateInset();
+    viewport.addEventListener("resize", updateInset);
+    return () => viewport.removeEventListener("resize", updateInset);
+  }, [preview]);
 
   // File-drop → text (音声ファイルの文字起こし / PDFのOCR). `config` is read
   // once, read-only, purely to gate the feature the same way tc-assistant2's
@@ -1137,7 +1156,7 @@ export function ChatView({
   if (preview) return <ConversationPreview onExit={() => setPreview(false)} />;
 
   return (
-    <div class={`chat-view${avatarLayout ? " chat-view--avatar" : ""}`}>
+    <div ref={chatRef} class={`chat-view${avatarLayout ? " chat-view--avatar" : ""}`}>
       <div class="chat-main">
         {/* Behind the conversation, filling the column. Kept out of the tree
             entirely (rather than hidden) in the transcript layout so an
@@ -1393,22 +1412,34 @@ export function ChatView({
         </div>
       </div>
 
-      <aside class="chat-sidebar">
-        <ChatSidebar
-          connectionState={connectionState}
-          version={version}
-          character={character}
-          modules={modules}
-          affect={affect}
-          volume={volume}
-          ttsLines={ttsLines}
-          voiceActive={voiceActive}
-          ttsSuspended={ttsSuspended}
-          activePanel={sidebarPanel}
-          onPanelChange={onSidebarPanelChange}
-          onSuspend={onSuspend}
-          onResume={onResume}
-        />
+      <aside class="chat-auxiliary">
+        <button
+          type="button"
+          class="btn btn-ghost chat-sidebar-toggle"
+          aria-expanded={sidebarExpanded}
+          aria-controls={sidebarId}
+          onClick={() => setSidebarExpanded(!sidebarExpanded)}
+        >
+          {t("chat.sidebar.label")}
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+        <div id={sidebarId} class="chat-sidebar">
+          <ChatSidebar
+            connectionState={connectionState}
+            version={version}
+            character={character}
+            modules={modules}
+            affect={affect}
+            volume={volume}
+            ttsLines={ttsLines}
+            voiceActive={voiceActive}
+            ttsSuspended={ttsSuspended}
+            activePanel={sidebarPanel}
+            onPanelChange={onSidebarPanelChange}
+            onSuspend={onSuspend}
+            onResume={onResume}
+          />
+        </div>
       </aside>
     </div>
   );

@@ -35,18 +35,64 @@
   gap: var(--space-4);
 }
 
+.chat-auxiliary {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.chat-sidebar-toggle.btn {
+  display: none;
+}
+
 @media (max-width: 980px) {
   .chat-view {
     grid-template-columns: minmax(0, 1fr);
     overflow-y: auto;
   }
 
-  .chat-main {
+  .chat-view:has(> .chat-auxiliary) {
+    height: calc(100% - var(--chat-viewport-inset, 0px));
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .chat-view:has(> .chat-auxiliary) > .chat-main {
+    overflow-y: auto;
+  }
+
+  .chat-view:has(> .chat-auxiliary) .chat-composer-shell textarea,
+  .chat-view:has(> .chat-auxiliary) .chat-composer-speaker input {
+    font-size: max(1rem, 16px);
+  }
+
+  .chat-view:has(> .chat-sidebar) > .chat-main {
     min-height: 60vh;
   }
 
-  .chat-sidebar {
+  .chat-view > .chat-sidebar {
     overflow-y: visible;
+  }
+
+  .chat-sidebar-toggle.btn {
+    display: inline-flex;
+    align-self: start;
+    min-height: 44px;
+  }
+
+  .chat-sidebar-toggle[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+
+  .chat-auxiliary .chat-sidebar {
+    /* Leave room for the toolbar and composer when the keyboard is open. */
+    max-height: clamp(4rem, 100dvh - var(--chat-viewport-inset, 0px) - 21rem, 30dvh);
+    margin-top: var(--space-2);
+    overscroll-behavior: contain;
+  }
+
+  .chat-sidebar-toggle[aria-expanded="false"] + .chat-sidebar {
+    display: none;
   }
 }
 
@@ -1006,9 +1052,12 @@
   }
 
   .chat-main {
+    gap: var(--space-2);
+  }
+
+  .chat-view:has(> .chat-sidebar) > .chat-main {
     min-height: max(19rem, 42vh);
     min-height: max(19rem, 42dvh);
-    gap: var(--space-2);
   }
 
   .chat-toolbar {

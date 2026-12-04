@@ -132,6 +132,7 @@ export function ChatSidebar({
         role="tabpanel"
         id="chat-sidebar-tabpanel-status"
         aria-labelledby="chat-sidebar-tab-status"
+        tabIndex={0}
         hidden={activePanel !== "status"}
       >
         <StatusPanel
