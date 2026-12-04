@@ -32,7 +32,7 @@ import {
 } from "lucide-preact";
 
 import { Markdown } from "../components/Markdown";
-import { getAffectHistory, getMemory } from "../lib/api";
+import { getAffectHistory, getMemory, getPeople } from "../lib/api";
 import type { MemoryDocument } from "../lib/types";
 import type { AffectSnapshot } from "../hooks/useNpcSocket";
 import { useI18n } from "../hooks/useI18n";
@@ -189,11 +189,14 @@ export interface BrainViewProps {
   affect: AffectSnapshot | null;
   affectHistory: AffectSnapshot[];
   memoryVersion: number;
+  peopleVersion: number;
+  initialData?: { memory: MemoryDocument; peopleCount: number };
 }
 
-export function BrainView({ affect, affectHistory, memoryVersion }: BrainViewProps) {
+export function BrainView({ affect, affectHistory, memoryVersion, peopleVersion, initialData }: BrainViewProps) {
   const { t } = useI18n();
-  const [memory, setMemory] = useState<MemoryDocument | null>(null);
+  const [memory, setMemory] = useState<MemoryDocument | null>(initialData?.memory ?? null);
+  const [peopleCount, setPeopleCount] = useState<number | null>(initialData?.peopleCount ?? null);
   const [memoryError, setMemoryError] = useState<string | null>(null);
   const [memoryLoading, setMemoryLoading] = useState(false);
   const [selectedDrive, setSelectedDrive] = useState<string | null>(null);
@@ -217,6 +220,20 @@ export function BrainView({ affect, affectHistory, memoryVersion }: BrainViewPro
     loadMemory();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memoryVersion]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getPeople()
+      .then(({ people }) => {
+        if (!cancelled) setPeopleCount(people.length);
+      })
+      .catch(() => {
+        if (!cancelled) setPeopleCount(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [peopleVersion]);
 
   // One-shot backfill of the trend history, fetched once when the tab first
   // mounts. Deliberately not re-fetched on later renders/reconnects: from
@@ -463,11 +480,18 @@ export function BrainView({ affect, affectHistory, memoryVersion }: BrainViewPro
             <div class="empty-state-title">{t("brain.memory.loadError")}</div>
             <div class="empty-state-description">{memoryError}</div>
           </div>
+        ) : !memory ? (
+          <p class="brain-memory-empty">{t("common.loading")}</p>
+        ) : peopleCount === 0 && !memory.shortTerm.trim() && memory.longTerm.length === 0 ? (
+          <div class="empty-state">
+            <div class="empty-state-title">{t("brain.memory.empty.title")}</div>
+            <div class="empty-state-description">{t("brain.memory.empty.desc")}</div>
+          </div>
         ) : (
           <div class="brain-memory-grid">
             <div class="brain-memory-card">
               <h3 class="brain-memory-card-title">{t("brain.memory.shortTerm.title")}</h3>
-              {memory && memory.shortTerm.trim() ? (
+              {memory.shortTerm.trim() ? (
                 // Same model-written Markdown the チャット transcript renders
                 // (see ChatView's MemoryLine) — these are literally the same
                 // documents, so they can't show `**` as asterisks in one tab
@@ -482,9 +506,7 @@ export function BrainView({ affect, affectHistory, memoryVersion }: BrainViewPro
             <div class="brain-memory-card">
               <div class="brain-memory-card-head">
                 <h3 class="brain-memory-card-title">{t("brain.memory.longTerm.title")}</h3>
-                {memory && (
-                  <span class="chip">{t("brain.memory.longTerm.count", { count: memory.longTerm.length })}</span>
-                )}
+                <span class="chip">{t("brain.memory.longTerm.count", { count: memory.longTerm.length })}</span>
               </div>
               {longTermSorted.length > 0 ? (
                 <ul class="brain-memory-long-list">

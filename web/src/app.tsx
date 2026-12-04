@@ -175,7 +175,12 @@ export function App() {
           <ScheduleView speaking={npc.speaking} onInterrupt={() => npc.send({ type: "interrupt" })} />
         )}
         {tab === "brain" && (
-          <BrainView affect={npc.affect} affectHistory={npc.affectHistory} memoryVersion={npc.memoryVersion} />
+          <BrainView
+            affect={npc.affect}
+            affectHistory={npc.affectHistory}
+            memoryVersion={npc.memoryVersion}
+            peopleVersion={npc.peopleVersion}
+          />
         )}
         {tab === "settings" && <SettingsView />}
       </main>
