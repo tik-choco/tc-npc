@@ -20,6 +20,8 @@
 .ai-tab-highlight { position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px)/3); background: var(--surface); box-shadow: var(--shadow-1); border-radius: 7px; transition: transform var(--motion-base) var(--ease-out); }
 .ai-add-form .ai-tabs button[aria-selected=true] { background: var(--primary-soft); }
 .ai-tab-panel { min-width: 0; }
+.ai-chat-setup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; padding: 12px; border-radius: 10px; background: var(--surface-2); }
+.ai-chat-setup p { flex: 1 1 260px; margin: 0; overflow-wrap: anywhere; }
 .ai-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .ai-provider-list { display: grid; gap: 12px; }
 .ai-provider-card { border: 1px solid var(--border); background: var(--surface); border-radius: 12px; }

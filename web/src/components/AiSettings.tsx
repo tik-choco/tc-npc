@@ -4,7 +4,7 @@ import { useI18n } from "../hooks/useI18n";
 import { useRestModelCatalog } from "../hooks/useRestModelCatalog";
 import { useMistStatus } from "../hooks/useMistStatus";
 import { liveRoom } from "../lib/mist-status";
-import { LLM_TASKS, setTaskRef, sharedConfig, taskRef, toRef, type Mutate } from "../lib/llm-config";
+import { LLM_TASKS, resolveTaskModel, setTaskRef, sharedConfig, taskRef, toRef, type Mutate } from "../lib/llm-config";
 import type { ConfigDocument } from "../lib/types";
 import type { ModelRefV1 } from "@tik-choco/mistai/llm-config";
 import { resolveModel, providerKind, isModelRef } from "@tik-choco/mistai/llm-config";
@@ -41,15 +41,36 @@ export function AiSettings({ config, mutate, initialTab }: { config: ConfigDocum
   const picker = { providers: shared.providers, recent, refresh: catalog.revalidate, t };
   const taskLabel = (id: string) => t(`task${id[0]!.toUpperCase()}${id.slice(1)}` as "taskTalk");
   function patchSection(key: string, patch: Record<string, unknown>) { mutate(draft => { draft[key] = { ...(draft[key] as object ?? {}), ...patch }; }); }
+  function selectTab(next: typeof tab) {
+    if (tab === next) return;
+    from.current = panel.current?.getBoundingClientRect().height ?? null;
+    setTab(next);
+    catalog.revalidate();
+  }
+  const chatModel = tab === "connection" ? resolveTaskModel(config, "talk") : null;
   return <section class="npc-ai" aria-label={appT("settings.connection.title")}>
     <div class="ai-tabs" role="tablist"><span class="ai-tab-highlight" style={{ transform: `translateX(${["connection", "tasks", "sharing"].indexOf(tab) * 100}%)` }} />
-      {(["connection", "tasks", "sharing"] as const).map(id => <button type="button" role="tab" aria-selected={tab === id} onClick={() => { if (tab !== id) { from.current = panel.current?.getBoundingClientRect().height ?? null; setTab(id); catalog.revalidate(); } }}>{t(`settings-tab-${id}`)}</button>)}
+      {(["connection", "tasks", "sharing"] as const).map(id => <button type="button" role="tab" aria-selected={tab === id} onClick={() => selectTab(id)}>{t(`settings-tab-${id}`)}</button>)}
     </div>
     <div ref={panel} role="tabpanel" class="ai-tab-panel">
       {(live.sync?.error || live.error) && <p class="ai-warning" role="alert">{t("syncError", { error: live.sync?.error || live.error || "" })}</p>}
       {live.sync?.pending && <p role="status" class="field-hint">{t("syncPending")}</p>}
       {live.sync?.warnings.map(warning => <p class="ai-warning" role="status">{t("syncWarning", { warning })}</p>)}
-      {tab === "connection" && <ConnectionCards config={config} mutate={mutate} t={t} status={catalog.status} live={live} />}
+      {tab === "connection" && <>
+        <div class="ai-chat-setup">
+          {chatModel ? <>
+            <p role="status">{t("setupReady", {
+              model: chatModel.model,
+              provider: chatModel.label,
+            })}</p>
+            <a class="btn btn-ghost" href="#/chat">{t("setupBackToChat")}</a>
+          </> : shared.providers.some(p => p.enabled !== false && p.baseUrl.trim()) ? <>
+            <p role="status">{t("setupChooseModel")}</p>
+            <button type="button" class="btn btn-ghost" onClick={() => selectTab("tasks")}>{t("settings-tab-tasks")}</button>
+          </> : <p role="status">{t("setupConnect")}</p>}
+        </div>
+        <ConnectionCards config={config} mutate={mutate} t={t} status={catalog.status} live={live} />
+      </>}
       {tab === "sharing" && <SharingSettings config={config} mutate={mutate} t={t} live={live} />}
       {tab === "tasks" && <div class="ai-task-list">
         <div class="ai-task-row"><span>{t("models-default")}</span><RefPicker {...picker} label={t("models-default")} value={shared.defaultModel} clear={false} onChange={ref => { mutate(draft => { draft.default_ref = toRef(ref); }); remember(ref); }} /></div>

@@ -13,9 +13,35 @@ export const MIST_MESSAGES = {
   "zh-CN": { bridge: "房间和共享设置会自动注册到 mistl。", syncError: "mistl 同步失败：{error}", syncPending: "正在向 mistl 应用设置…", syncWarning: "mistl：{warning}", roomConnected: "已连接", roomSearching: "连接中", roomOffline: "未连接", roomError: "连接错误", roomPeers: "节点数：{count}", roomProviding: "共享中", sharingApplied: "已应用到 mistl", sharingPending: "等待同步" },
   "zh-TW": { bridge: "房間與分享設定會自動註冊到 mistl。", syncError: "mistl 同步失敗：{error}", syncPending: "正在向 mistl 套用設定…", syncWarning: "mistl：{warning}", roomConnected: "已連線", roomSearching: "連線中", roomOffline: "未連線", roomError: "連線錯誤", roomPeers: "節點數：{count}", roomProviding: "分享中", sharingApplied: "已套用到 mistl", sharingPending: "等待同步" },
 };
+const CHAT_SETUP_MESSAGES = {
+  en: {
+    setupConnect: "Add or enable a connection. For HTTP, enter the base URL and an API key if your provider requires one. For a room, enter its room ID.",
+    setupChooseModel: "In Tasks, choose a Conversation model or let Conversation follow the Default model.",
+    setupReady: "Ready to try Chat with {model} from {provider}.",
+    setupBackToChat: "Back to Chat",
+  },
+  ja: {
+    setupConnect: "接続を追加するか、有効にしてください。HTTP ではベース URL と、接続先が要求する場合は API キーを入力します。ルームの場合はルーム ID を入力します。",
+    setupChooseModel: "タスクで対話モデルを選ぶか、対話を既定モデルに従うように設定してください。",
+    setupReady: "{provider} の {model} でチャットを試せます。",
+    setupBackToChat: "チャットに戻る",
+  },
+  "zh-CN": {
+    setupConnect: "添加或启用一个连接。使用 HTTP 时，请填写基础 URL，并在服务商要求时填写 API 密钥。使用房间时，请填写房间 ID。",
+    setupChooseModel: "在任务中选择对话模型，或将对话设为使用默认模型。",
+    setupReady: "可以使用 {provider} 的 {model} 试聊了。",
+    setupBackToChat: "返回聊天",
+  },
+  "zh-TW": {
+    setupConnect: "新增或啟用一個連線。使用 HTTP 時，請填寫基礎 URL，並在服務供應商要求時填寫 API 金鑰。使用房間時，請填寫房間 ID。",
+    setupChooseModel: "在任務中選擇對話模型，或將對話設為使用預設模型。",
+    setupReady: "可以使用 {provider} 的 {model} 試聊了。",
+    setupBackToChat: "返回聊天",
+  },
+};
 export function aiTranslate(lang: Lang) {
   const locale = aiLocale(lang);
-  const messages = { ...LLM_SETTINGS_MESSAGES[locale], ...AI_MESSAGES[locale], ...MIST_MESSAGES[locale] };
+  const messages = { ...LLM_SETTINGS_MESSAGES[locale], ...AI_MESSAGES[locale], ...MIST_MESSAGES[locale], ...CHAT_SETUP_MESSAGES[locale] };
   return (key: keyof typeof messages, params: Record<string, string | number> = {}) =>
     messages[key].replace(/\{(\w+)\}/g, (whole, name: string) => name in params ? String(params[name]) : whole);
 }
