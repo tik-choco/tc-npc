@@ -1,28 +1,24 @@
-// Unit tests for lib/i18n.ts's own logic, as opposed to the dictionaries
-// themselves (the ja/en/zh key parity is already enforced at compile time by
-// MessageKey being derived from `ja`). What's worth locking down here is
-// translate()'s {placeholder} interpolation and its fallback chain, plus
-// detectLang()'s browser-language matching and its defensive fallbacks when
-// localStorage/navigator aren't cooperating — plus a runtime check that the
-// Chinese dictionaries have no blank entries.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AI_MESSAGES, MIST_MESSAGES, aiLocale, aiTranslate } from "./ai-messages";
 import { LANGS, detectLang, messagesFor, translate } from "./i18n";
 
-// The compile-time parity check only proves each key exists; these catch a
-// Chinese entry that was left blank, and keep 中文 reachable in the picker.
+it("has the same keys and non-empty messages in ja, en, and zh", () => {
+  const keys = Object.keys(messagesFor("ja")).sort();
+
+  for (const lang of ["ja", "en", "zh"] as const) {
+    const messages = messagesFor(lang);
+    expect(Object.keys(messages).sort(), `${lang} message keys`).toEqual(keys);
+
+    const blankKeys = Object.entries(messages)
+      .filter(([, value]) => typeof value !== "string" || value.trim() === "")
+      .map(([key]) => key);
+    expect(blankKeys, `${lang} blank messages`).toEqual([]);
+  }
+});
+
 describe("Chinese (zh) coverage", () => {
   it("offers 中文 in the language picker", () => {
     expect(LANGS).toContainEqual({ id: "zh", label: "中文" });
-  });
-
-  it("has a non-empty zh entry for every en key", () => {
-    const en = messagesFor("en");
-    const zh = messagesFor("zh");
-    const missing = Object.keys(en).filter(
-      (key) => typeof zh[key as keyof typeof zh] !== "string" || zh[key as keyof typeof zh].trim() === "",
-    );
-    expect(missing).toEqual([]);
   });
 
   it("serves the zh dictionary for zh-CN and zh-TW", () => {
