@@ -1221,8 +1221,8 @@ export function ChatView({
           )}
           {avatarFile === null && (
             <p class="chat-layout-hint" id={unavailableHintId}>
-              {t("chat.layout.unavailable")} {t("chat.layout.setup")}{" "}
-              <a href="#/characters">{t("app.tab.characters")}</a>
+              {t("chat.layout.unavailable")}{" "}
+              <a href="#/characters">{t("chat.layout.setup")}</a>
             </p>
           )}
         </div>

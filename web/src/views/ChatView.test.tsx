@@ -49,19 +49,37 @@ function renderChat(overrides: Partial<ChatViewProps> = {}) {
   );
 }
 
-it("explains the disabled avatar layout and links to Characters", () => {
-  const html = renderChat();
-  const avatarOption = html.match(/<button\b[^>]*>(?:(?!<\/button>)[\s\S])*Avatar-led<\/button>/)?.[0];
-  expect(avatarOption).toMatch(/\sdisabled(?:\s|>)/);
-  expect(avatarOption).toContain('title="The active character has no VRM assigned."');
-  const hintId = avatarOption?.match(/aria-describedby="([^"]+)"/)?.[1];
-  expect(hintId).toBeTruthy();
+it.each([
+  ["ja", "アバター主体", "有効なキャラクターにVRMが設定されていません。", "3Dアバターを表示するには、キャラ画面で .vrm ファイルを追加または割り当ててください。"],
+  ["en", "Avatar-led", "The active character has no VRM assigned.", "Add or assign a .vrm file in Characters to show a 3D avatar."],
+  ["zh", "以头像为主", "当前启用的角色未设置 VRM。", "前往角色页面添加或分配 .vrm 文件，即可显示 3D 头像。"],
+] as const)("explains the disabled avatar layout in %s and links to Characters", (locale, label, reason, action) => {
+  lang = locale;
+  try {
+    const avatarOption = (html: string) =>
+      html.match(/<button\b[^>]*>[^]*?<\/button>/g)?.find((button) => button.endsWith(`${label}</button>`));
 
-  const hint = html.match(/<p class="chat-layout-hint" id="([^"]+)">([^]*?)<\/p>/);
-  expect(hint?.[1]).toBe(hintId);
-  expect(hint?.[2]).toContain("The active character has no VRM assigned.");
-  expect(hint?.[2]).toContain("Add a .vrm file or assign an existing one");
-  expect(hint?.[2]).toContain('<a href="#/characters">Characters</a>');
+    const html = renderChat();
+    const option = avatarOption(html);
+    expect(option).toMatch(/\sdisabled(?:\s|>)/);
+    expect(option).toContain(`title="${reason}"`);
+    const hintId = option?.match(/aria-describedby="([^"]+)"/)?.[1];
+    expect(hintId).toBeTruthy();
+
+    const hint = html.match(/<p class="chat-layout-hint" id="([^"]+)">([^]*?)<\/p>/);
+    expect(hint?.[1]).toBe(hintId);
+    expect(hint?.[2]).toContain(reason);
+    expect(hint?.[2]).toContain(`<a href="#/characters">${action}</a>`);
+
+    const withVrm = renderChat({ avatar: { kind: "vrm", file: "mika.vrm" } });
+    const enabledOption = avatarOption(withVrm);
+    expect(enabledOption).toBeDefined();
+    expect(enabledOption).not.toMatch(/\sdisabled(?:\s|>)/);
+    expect(enabledOption).not.toContain("aria-describedby");
+    expect(withVrm).not.toContain("chat-layout-hint");
+  } finally {
+    lang = "en";
+  }
 });
 
 it("includes translated replies in the polite transcript log", () => {
