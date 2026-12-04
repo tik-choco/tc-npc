@@ -15,7 +15,10 @@ const sampleAffect: AffectSnapshot = {
   drives: [{ key: "dopamine", base: 0.4, level: 0.65 }],
 };
 
-export function ConversationPreview({ onExit }: { onExit: () => void }) {
+export function ConversationPreview({ onExit, aiSetupHref }: {
+  onExit: () => void;
+  aiSetupHref: string | null;
+}) {
   const { t } = useI18n();
   const [draft, setDraft] = useState(() => t("chat.starter.introduce"));
   const [messages, setMessages] = useState<string[]>([]);
@@ -37,9 +40,6 @@ export function ConversationPreview({ onExit }: { onExit: () => void }) {
             <button type="button" class="btn btn-ghost btn-small" onClick={onExit}>
               {t("chat.preview.exit")}
             </button>
-            <a class="btn btn-ghost btn-small" href="#/settings/connection">
-              {t("settings.tab.connection")}
-            </a>
           </div>
         </div>
         <div class="chat-transcript-wrap">
@@ -64,6 +64,19 @@ export function ConversationPreview({ onExit }: { onExit: () => void }) {
             ))}
           </div>
         </div>
+        {messages.length > 0 && (
+          <div class="chat-composer-notice">
+            {aiSetupHref ? (
+              <a class="btn btn-primary btn-small" href={aiSetupHref}>
+                {t("chat.setup.ai.action")}
+              </a>
+            ) : (
+              <button type="button" class="btn btn-primary btn-small" onClick={onExit}>
+                {t("chat.preview.continue")}
+              </button>
+            )}
+          </div>
+        )}
         <form
           class="chat-composer-shell"
           onSubmit={(event) => {

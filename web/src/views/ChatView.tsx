@@ -958,6 +958,7 @@ export function ChatView({
   }, []);
   const setup = deriveChatSetup({ config, character, characterCount });
   const modelIssue = chatModelIssue(config);
+  const aiSetupHref = modelIssue === "unlisted" ? "#/settings/connection/tasks" : "#/settings/connection";
   const showSetup = needsChatSetup(setup) && (!modelIssue || !setup?.character);
   const sendBlocked = chatBlockedBySetup(setup);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
@@ -1153,7 +1154,15 @@ export function ChatView({
             ? t("chat.placeholder.voice")
             : t("chat.placeholder");
 
-  if (preview) return <ConversationPreview onExit={() => setPreview(false)} />;
+  if (preview) {
+    const chatReady = !modelIssue && isTaskConfigured(config ?? null, "talk");
+    return (
+      <ConversationPreview
+        onExit={() => setPreview(false)}
+        aiSetupHref={chatReady ? null : aiSetupHref}
+      />
+    );
+  }
 
   return (
     <div ref={chatRef} class={`chat-view${avatarLayout ? " chat-view--avatar" : ""}`}>
@@ -1193,11 +1202,9 @@ export function ChatView({
             </div>
           </div>
           <div class="chat-toolbar-actions">
-            {!setup?.ai && (
-              <button type="button" class="btn btn-ghost btn-small" onClick={() => setPreview(true)}>
-                {t("chat.preview.open")}
-              </button>
-            )}
+            <button type="button" class="btn btn-ghost btn-small" onClick={() => setPreview(true)}>
+              {t("chat.preview.open")}
+            </button>
             <LayoutToggle
               layout={layout}
               available={avatarFile !== null}
@@ -1377,7 +1384,7 @@ export function ChatView({
             <div class="chat-composer-notice" role="status">
               <span>{t(`chat.model.${modelIssue}`)}</span>
               <a class="btn btn-ghost btn-small"
-                href={modelIssue === "disabled" ? "#/settings/connection" : "#/settings/connection/tasks"}>
+                href={aiSetupHref}>
                 {t(modelIssue === "disabled" ? "chat.setup.ai.action" : "chat.model.tasks")}
               </a>
             </div>
