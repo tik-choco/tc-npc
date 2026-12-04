@@ -1167,13 +1167,17 @@ export function CharactersView({
               <li
                 key={c.id}
                 class={`character-row character-row--clickable${c.id === target?.id ? " character-row--selected" : ""}`}
-                // Selecting a row is what the VRM library below assigns to.
-                // The row itself is the target, not a separate dropdown, so
-                // "pick a character, then pick its model" reads as one flow.
+                // The name button activates this same selection via its click event.
                 onClick={() => setSelectedId(c.id)}
               >
                 <div class="character-row-main">
-                  <span class="character-row-name">{c.name}</span>
+                  <button
+                    type="button"
+                    class="character-row-name character-row-select"
+                    aria-pressed={c.id === target?.id}
+                  >
+                    {c.name}
+                  </button>
                   <span class="character-row-id">
                     {c.avatar?.file ? c.avatar.file : t("vrm.notAssigned")}
                   </span>

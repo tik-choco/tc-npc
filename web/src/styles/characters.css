@@ -91,7 +91,7 @@
 }
 
 /* Only the *character* rows are clickable — selecting one picks the
-   character the VRM library assigns to. The model rows below reuse the same
+   character the avatar libraries assign to. The model rows below reuse the same
    row shell but aren't selectable, so the affordance is opt-in rather than
    riding on `.character-row` itself. */
 .character-row--clickable {
@@ -119,6 +119,20 @@
   font-size: 0.92rem;
   font-weight: 600;
   color: var(--text);
+}
+
+.character-row-select {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+
+.character-row-select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
 }
 
 .character-row-id {
