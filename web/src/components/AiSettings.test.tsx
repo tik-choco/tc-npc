@@ -11,8 +11,8 @@ const provider = { id: "http", label: "Local endpoint", base_url: "https://examp
 const connected = { providers: [provider] };
 const ready = { ...connected, default_ref: { provider_id: provider.id, model: "default-model" } };
 
-function renderSettings(config: ConfigDocument) {
-  return renderToString(<AiSettings config={config} mutate={() => {}} initialTab="connection" />);
+function renderSettings(config: ConfigDocument, initialTab: "connection" | "tasks" = "connection") {
+  return renderToString(<AiSettings config={config} mutate={() => {}} initialTab={initialTab} />);
 }
 
 it.each([
@@ -47,6 +47,48 @@ it("shows the effective Conversation model and follows Chat's disabled-provider 
     .toContain("Ready to try Chat with conversation-model");
   expect(renderSettings({ ...overridden, providers: [provider, { ...override, enabled: false }] }))
     .toContain("Ready to try Chat with default-model");
+  expect(renderSettings(overridden)).toContain("In Tasks, choose a Conversation model");
   expect(renderSettings({ ...ready, providers: [{ ...provider, enabled: false }] }))
     .toContain("Add or enable a connection");
+});
+
+it.each([
+  ["en", "Inherited default: ", "Task assignment: ", "Default fallback (assigned provider disabled): ", "No model resolves for this task."],
+  ["ja", "既定モデルを使用：", "タスクに指定したモデルを使用：", "指定した接続が無効のため既定モデルを使用：", "このタスクで使用できるモデルを解決できません。"],
+  ["zh", "继承默认模型：", "使用任务指定的模型：", "指定的连接已停用，改用默认模型：", "无法解析此任务的模型。"],
+] as const)("shows effective task assignments in %s", (lang, inherited, explicit, fallback, unresolved) => {
+  setLang(lang);
+  const config = {
+    ...ready,
+    providers: [
+      provider,
+      { ...provider, id: "other", label: "Other endpoint" },
+      { ...provider, id: "disabled", enabled: false },
+    ],
+    memory: {
+      model_ref: { provider_id: "other", model: "memory-model" },
+      embedding_ref: { provider_id: "missing", model: "embedding-model" },
+    },
+    vision: { model_ref: { provider_id: "other", model: "" } },
+    translation: { model_ref: { provider_id: "disabled", model: "translation-model" } },
+  };
+  const summaries = (doc: ConfigDocument) => Array.from(
+    renderSettings(doc, "tasks").matchAll(/<p class="ai-task-assignment[^"]*">([^<]*)<\/p>/g),
+    match => match[1],
+  );
+  const defaultTarget = "default-model · Local endpoint";
+  expect(summaries(config)).toEqual([
+    inherited + defaultTarget,
+    explicit + "memory-model · Other endpoint",
+    unresolved,
+    unresolved,
+    inherited + defaultTarget,
+    fallback + defaultTarget,
+    inherited + defaultTarget,
+    inherited + defaultTarget,
+  ]);
+  const disabledDefault = { ...config, default_ref: { provider_id: "disabled", model: "default-model" } };
+  const states = summaries(disabledDefault);
+  expect(states[0]).toBe(unresolved);
+  expect(states[5]).toBe(unresolved);
 });

@@ -15,6 +15,8 @@ describe("ModelRef task readiness", () => {
   it("accepts room refs and HTTP refs without keys", () => {
     const doc = config(); delete doc.default_ref; doc.vision = { model_ref: { provider_id: "room", model: "remote" } };
     expect(isTaskConfigured(doc, "vision")).toBe(true);
+    doc.mist = { ai_base_url: " " };
+    expect(isTaskConfigured(doc, "vision")).toBe(false);
   });
   it("falls back only to a usable default without rewriting disabled refs", () => {
     const doc = config(); doc.stt = { model_ref: { provider_id: "disabled", model: "private" } };

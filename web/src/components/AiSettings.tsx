@@ -7,7 +7,7 @@ import { liveRoom } from "../lib/mist-status";
 import { LLM_TASKS, resolveTaskModel, setTaskRef, sharedConfig, taskRef, toRef, type Mutate } from "../lib/llm-config";
 import type { ConfigDocument } from "../lib/types";
 import type { ModelRefV1 } from "@tik-choco/mistai/llm-config";
-import { resolveModel, providerKind, isModelRef } from "@tik-choco/mistai/llm-config";
+import { NETWORK_VOICE_AUTO_MODEL, resolveModel, providerKind, isModelRef } from "@tik-choco/mistai/llm-config";
 import { listVoices } from "../lib/api";
 import { RefPicker, EffortPicker } from "./RefPicker";
 import { ConnectionCards, SharingSettings, CommitField } from "./AiConnections";
@@ -77,12 +77,24 @@ export function AiSettings({ config, mutate, initialTab }: { config: ConfigDocum
         {LLM_TASKS.map(task => {
           const section = (config[task.section] ?? {}) as Record<string, unknown>;
           const label = taskLabel(task.id), ref = taskRef(config, task.id);
+          const effective = resolveTaskModel(config, task.id);
+          const assignment = !ref ? "assignmentInherited" :
+            ref.providerId === effective?.providerId ? "assignmentExplicit" : "assignmentFallback";
           const reasoning = !["embedding", "tts", "stt"].includes(task.id);
           const effort = typeof section.reasoning_effort === "string" && section.reasoning_effort ? section.reasoning_effort :
             (config.api as { reasoning_effort?: string })?.reasoning_effort || "none";
           return <div key={task.id} class="ai-task-block">
             <div class={`ai-task-row ${reasoning ? "with-effort" : ""}`}><span title={appT(task.tipKey)}>{label}</span>
-              <RefPicker {...picker} label={label} value={ref} inherited={shared.defaultModel} voice={task.id === "tts" || task.id === "stt"} onChange={next => { mutate(draft => setTaskRef(draft, task.id, next)); remember(next); }} />
+              <div>
+                <RefPicker {...picker} label={label} value={ref} inherited={shared.defaultModel} voice={task.id === "tts" || task.id === "stt"} onChange={next => { mutate(draft => setTaskRef(draft, task.id, next)); remember(next); }} />
+                <p class={effective ? "ai-task-assignment" : "ai-task-assignment ai-warning"}>
+                  {effective ? t(assignment, {
+                    target: effective.model === NETWORK_VOICE_AUTO_MODEL
+                      ? t("models-auto", { provider: effective.label })
+                      : `${effective.model} · ${effective.label}`,
+                  }) : t("assignmentUnresolved")}
+                </p>
+              </div>
               {reasoning && <EffortPicker label={`${label} ${t("models-effort")}`} value={effort} t={t} onChange={value => patchSection(task.section, { reasoning_effort: value })} />}
             </div>
             {task.id === "tts" && <div class="ai-task-extras"><VoiceField config={config} mutate={mutate} label={appT("task.tts.voice")} />

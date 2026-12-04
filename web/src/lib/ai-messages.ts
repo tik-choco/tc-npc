@@ -39,9 +39,35 @@ const CHAT_SETUP_MESSAGES = {
     setupBackToChat: "返回聊天",
   },
 };
+const TASK_ASSIGNMENT_MESSAGES = {
+  en: {
+    assignmentInherited: "Inherited default: {target}",
+    assignmentExplicit: "Task assignment: {target}",
+    assignmentFallback: "Default fallback (assigned provider disabled): {target}",
+    assignmentUnresolved: "No model resolves for this task.",
+  },
+  ja: {
+    assignmentInherited: "既定モデルを使用：{target}",
+    assignmentExplicit: "タスクに指定したモデルを使用：{target}",
+    assignmentFallback: "指定した接続が無効のため既定モデルを使用：{target}",
+    assignmentUnresolved: "このタスクで使用できるモデルを解決できません。",
+  },
+  "zh-CN": {
+    assignmentInherited: "继承默认模型：{target}",
+    assignmentExplicit: "使用任务指定的模型：{target}",
+    assignmentFallback: "指定的连接已停用，改用默认模型：{target}",
+    assignmentUnresolved: "无法解析此任务的模型。",
+  },
+  "zh-TW": {
+    assignmentInherited: "繼承預設模型：{target}",
+    assignmentExplicit: "使用任務指定的模型：{target}",
+    assignmentFallback: "指定的連線已停用，改用預設模型：{target}",
+    assignmentUnresolved: "無法解析此任務的模型。",
+  },
+};
 export function aiTranslate(lang: Lang) {
   const locale = aiLocale(lang);
-  const messages = { ...LLM_SETTINGS_MESSAGES[locale], ...AI_MESSAGES[locale], ...MIST_MESSAGES[locale], ...CHAT_SETUP_MESSAGES[locale] };
+  const messages = { ...LLM_SETTINGS_MESSAGES[locale], ...AI_MESSAGES[locale], ...MIST_MESSAGES[locale], ...CHAT_SETUP_MESSAGES[locale], ...TASK_ASSIGNMENT_MESSAGES[locale] };
   return (key: keyof typeof messages, params: Record<string, string | number> = {}) =>
     messages[key].replace(/\{(\w+)\}/g, (whole, name: string) => name in params ? String(params[name]) : whole);
 }

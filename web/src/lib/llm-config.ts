@@ -1,6 +1,6 @@
 // REST owns config and credentials; mistai owns ModelRef semantics.
 import { emptyLlmConfig, isModelRef, migrateSharedLlmConfig, presetIdToRef,
-  resolveModel, providerKind, createRoomProvider,
+  resolveModelExact, providerKind, createRoomProvider,
   type ModelRefV1, type SharedLlmConfigV1 } from "@tik-choco/mistai/llm-config";
 import type { ConfigDocument } from "./types";
 import type { MessageKey } from "./i18n";
@@ -61,7 +61,18 @@ export function setTaskRef(draft: ConfigDocument, task: LlmTaskId, ref?: ModelRe
   draft[def.section] = { ...section, [def.field]: toRef(ref) };
 }
 export function resolveTaskModel(config: ConfigDocument | null, task: LlmTaskId) {
-  return config ? resolveModel(sharedConfig(config), taskRef(config, task)) : null;
+  if (!config) return null;
+  const shared = sharedConfig(config);
+  const assigned = taskRef(config, task);
+  const provider = shared.providers.find(p => p.id === assigned?.providerId);
+  // Rust falls back only when the assigned provider exists and is disabled.
+  const ref = provider?.enabled === false ? shared.defaultModel : assigned ?? shared.defaultModel;
+  const target = resolveModelExact(shared, ref);
+  const roomPrefix = "mist-network://";
+  const mist = config.mist as { ai_base_url?: string } | undefined;
+  if (target?.baseUrl.startsWith(roomPrefix) &&
+      (!target.baseUrl.slice(roomPrefix.length).trim() || mist?.ai_base_url?.trim() === "")) return null;
+  return target;
 }
 // Consuming legacy IDs once allows clearing an assignment without remigration.
 // Unedited fields and historical preset data survive the REST round trip.
