@@ -159,7 +159,7 @@ LLM 設定は有効な接続先と `{provider_id, model}` の直接参照を使�
 旧プリセットは読み込み時に一度だけ移行し、保存しません。temperature は送信しません。
 設定例のモデル名は実際のモデル ID に置き換えてください。HTTP は OpenAI 互換、
 ルームは `mist-network://<room>` を指定し、`mistl ai serve` 経由で利用します。
-詳しくは [LLM 設定](docs/LLM-CONFIG.md) を参照してください。
+詳しくは [LLM 設定](docs/LLM-CONFIG.ja.md) を参照してください。
 
 学内・社内のOpenAI互換サーバーがプライベートCA証明書を使っていてOSのトラスト
 ストアにルートCAをインストールできない場合は、環境変数 `TC_NPC_CA_BUNDLE` に
@@ -172,7 +172,7 @@ PEMバンドルのパスを指定するか、最終手段として `TC_NPC_INSEC
 - **チャットに応答がない。** tc-npc を実行している端末から LLM の接続先に
   到達できるか確認してください。接続先を有効にし、その接続先で使えるチャットモデルを
   `default_ref` または `talk.model_ref` に指定してください。
-  詳しくは [LLM 設定](docs/LLM-CONFIG.md) を参照してください。
+  詳しくは [LLM 設定](docs/LLM-CONFIG.ja.md) を参照してください。
 - **マイクの音声が認識されない。** マイク入力は既定で無効です。`stt.enabled`
   を `true` にし、`stt.model_ref` に文字起こし用のモデルを指定してください。
   OS でマイクへのアクセスが許可されているか、`speech.input_device` で正しい入力が

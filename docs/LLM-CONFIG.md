@@ -1,5 +1,7 @@
 # LLM configuration
 
+English · [日本語](LLM-CONFIG.ja.md) · [简体中文](LLM-CONFIG.zh.md)
+
 tc-npc selects raw model IDs directly from enabled providers. There are no
 runtime presets and no temperature parameter. The Rust config is the source
 of truth for the Connections / Tasks / Sharing settings UI.
@@ -140,31 +142,3 @@ override the default target; `OPENAI_EMBEDDING_MODEL` overrides the embedding
 ref. TTS/STT endpoint overrides create separate in-memory providers so voice
 changes do not alter the chat connection. For a Room target, a URL override
 changes the local mistl bridge URL and API keys are ignored.
-
-## 日本語
-
-モデルは `default_ref` と各タスクの `model_ref` で直接指定します。埋め込みには
-`memory.embedding_ref` を使います。未指定は既定を継承します。接続先の無効化は
-参照を変更せず、実行時に利用可能な既定へ切り替えます。接続先が見つからない、
-モデルが空、既定が使えない場合はエラーです。temperature は送信しません。
-旧プリセットと ID は初回読み込み時に移行して保存から除外します。
-ルームは `mist-network://<room>` で指定し、`mistl ai serve` を経由します。
-サーバー起動・設定保存時に `ai external apply/remove --owner tc-npc` で
-有効なルームと HTTP の共有モデルを自動登録します。mistl の設定ファイルは読み書きしません。
-`mist.cli_path`、任意の `mist.instance` / `mist.state_dir` で CLI を指定できます。
-同期は非同期で、失敗しても保存を妨げません。接続先・提供タブに実際の接続状態、適用状態、
-同期エラーを表示します。リクエストは `/rooms/{ルームID}/...` に送信し、タスクの
-`reasoning_effort` を維持します。埋め込みには HTTP 接続先を使用してください。
-
-## 中文
-
-使用 `default_ref` 和各任务的 `model_ref` 直接选择模型；嵌入模型使用
-`memory.embedding_ref`。未设置的引用继承默认值。禁用连接不会改写引用；运行时
-会回退到可用的默认模型。连接不存在、模型为空或默认模型不可用时会报错。
-请求不发送 temperature。旧预设及其 ID 在首次加载时迁移，之后不再保存。
-房间使用 `mist-network://<room>`，通过 `mistl ai serve` 访问。服务器启动和保存设置时，
-会调用 `ai external apply/remove --owner tc-npc` 自动注册启用的房间和 HTTP 共享模型，
-不会读写 mistl 配置文件。可设置 `mist.cli_path` 及可选的 `mist.instance` / `mist.state_dir`。
-同步在后台运行，失败不会阻止保存；连接和共享选项卡显示实际连接状态、应用状态及同步错误。
-请求通过 `/rooms/{房间ID}/...` 路由，并携带任务的 `reasoning_effort`。
-嵌入模型请使用 HTTP 连接。

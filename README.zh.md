@@ -136,7 +136,7 @@ cp config.example.json config.json
 加载时迁移一次，后续不会保存。请求不会发送 `temperature`。请将示例中的模型名
 替换为服务端实际使用的模型 ID。HTTP 端点兼容 OpenAI API，房间提供方使用
 `mist-network://<room>`，由 `mistl ai serve` 提供服务。配置结构和迁移细节见
-[模型配置文档](docs/LLM-CONFIG.md)。
+[模型配置文档](docs/LLM-CONFIG.zh.md)。
 
 如果服务端使用私有 CA 证书，而连接测试报错
 `invalid peer certificate: UnknownIssuer`，且无法将根 CA 加入操作系统的信任库，
@@ -147,7 +147,7 @@ cp config.example.json config.json
 
 - **聊天没有回复。** 确认运行 tc-npc 的设备可以访问 LLM 端点。启用对应的提供方，
   并在 `default_ref` 或 `talk.model_ref` 中指定该提供方支持的聊天模型 ID。
-  详见 [LLM 配置](docs/LLM-CONFIG.md)。
+  详见 [LLM 配置](docs/LLM-CONFIG.zh.md)。
 - **麦克风没有输入。** 麦克风采集默认关闭。将 `stt.enabled` 设为 `true`，
   并通过 `stt.model_ref` 指定转录模型。检查系统是否允许访问麦克风，以及
   `speech.input_device` 是否选中了正确的输入设备（留空则使用系统默认设备）。

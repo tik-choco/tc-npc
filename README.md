@@ -167,7 +167,8 @@ references: `default_ref`, optional task `model_ref`, and
 Temperature is never sent. Replace the example's model placeholders with your
 endpoint's raw model IDs. HTTP endpoints are OpenAI-compatible; Room providers
 use `mist-network://<room>` through `mistl ai serve`.
-See [LLM configuration](docs/LLM-CONFIG.md) for the schema and migration.
+See [LLM configuration](docs/LLM-CONFIG.md) for the schema and migration
+([日本語](docs/LLM-CONFIG.ja.md) · [简体中文](docs/LLM-CONFIG.zh.md)).
 
 If your OpenAI-compatible endpoint uses a private-CA certificate (common on
 institutional networks) and you can't install the root CA into the OS trust
