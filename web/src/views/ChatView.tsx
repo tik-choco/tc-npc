@@ -1239,7 +1239,7 @@ export function ChatView({
                 <div class="empty-state-description">{t("chat.empty.desc")}</div>
                 {connected && setup?.ai && setup.character && !modelIssue && !isProcessingFile && !draft && (
                   <div class="chat-starters">
-                    {(["chat.starter.introduce", "chat.starter.topic"] as const).map((key) => (
+                    {(["chat.starter.introduce", "chat.starter.topic", "chat.starter.mood"] as const).map((key) => (
                       <button
                         key={key}
                         type="button"
