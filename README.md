@@ -183,17 +183,39 @@ as a last resort. This is the fix for an LLM probe failing with
 
 ## Troubleshooting
 
-- **Chat gets no reply.** Check that your LLM endpoint is reachable from the
-  machine running tc-npc. Enable the provider and set `default_ref` or
-  `talk.model_ref` to a chat model ID supported by that provider. See
-  [LLM configuration](docs/LLM-CONFIG.md).
-- **The microphone picks up nothing.** Microphone capture is off by default.
-  Set `stt.enabled` to `true` and point `stt.model_ref` at a transcription
-  model. Check that the OS allows microphone access and that
-  `speech.input_device` selects the right input (empty uses the system default).
-- **The Web UI won't open.** Keep tc-npc running and open
-  `http://127.0.0.1:47950` on the same machine. If you changed `server.addr`
-  or the port was already in use, use the address shown in the startup log.
+### Web UI port is already in use
+
+The default address is `http://127.0.0.1:47950`. If the port is busy,
+tc-npc tries subsequent ports. Open the actual address shown in the startup
+log, or change `server.addr` to a free port and restart.
+
+### Chat has no configured model
+
+Add and enable an LLM provider, then set `default_ref` or `talk.model_ref`
+to a chat model supported by that provider. If Chat shows a model error,
+follow its guidance to check the connection or the model selected in Tasks.
+See [LLM configuration](docs/LLM-CONFIG.md).
+
+### Microphone or speech has no sound
+
+Microphone capture and TTS are off by default. For microphone input, enable
+`stt.enabled`, set `stt.model_ref` to a transcription model, allow microphone
+access in the OS, and check `speech.input_device`. For spoken replies, enable
+`tts.enabled`, select a speech synthesis model with `tts.model_ref`, and check
+`speech.output_device`. Empty device fields use the system defaults.
+For scheduled chimes or background music, place `.wav` or `.mp3` files in
+`~/.tc-npc/sound/` and select them in Schedule.
+
+### VRM is missing
+
+Put the `.vrm` file in `~/.tc-npc/vrm/` or add it from Characters. Select it
+there for the active character or as the default avatar when no character is active.
+
+### Character import is rejected
+
+Check the error displayed in Characters. Use a tc-town character export in
+JSON format and check its version against the
+[character import steps](#bring-a-character-from-tc-town).
 
 ## CLI
 
