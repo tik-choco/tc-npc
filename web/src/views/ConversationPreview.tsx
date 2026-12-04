@@ -93,6 +93,12 @@ export function ConversationPreview({ onExit, aiSetupHref }: {
             placeholder={t("chat.placeholder")}
             value={draft}
             onInput={(event) => setDraft(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
           />
           <button class="btn btn-primary btn-small" type="submit" disabled={!draft.trim()}>
             {t("common.send")}
