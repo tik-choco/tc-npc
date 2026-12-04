@@ -1,7 +1,9 @@
+import { options } from "preact";
 import { renderToString } from "preact-render-to-string";
 import { expect, it, vi } from "vitest";
 import { translate, type Lang, type MessageKey } from "../lib/i18n";
 import { settingsTabFromHash } from "../lib/router";
+import { NpcSocket } from "../lib/ws";
 import { IDLE_SPEAKING_LEVEL } from "../vrm/level";
 import { ChatView, type ChatViewProps } from "./ChatView";
 
@@ -40,7 +42,7 @@ function renderChat(overrides: Partial<ChatViewProps> = {}) {
       onLayoutChange={vi.fn()}
       draft=""
       setDraft={vi.fn()}
-      onSend={vi.fn()}
+      onSend={vi.fn(() => true)}
       onInterrupt={vi.fn()}
       onSuspend={vi.fn()}
       onResume={vi.fn()}
@@ -51,8 +53,76 @@ function renderChat(overrides: Partial<ChatViewProps> = {}) {
   );
 }
 
+it("keeps the draft while the socket is closing and sends it once on retry", () => {
+  class FakeWebSocket {
+    static OPEN = 1;
+    static CLOSING = 2;
+    static instances: FakeWebSocket[] = [];
+    readyState = 0;
+    send = vi.fn();
+    onclose: (() => void) | null = null;
+    constructor() {
+      FakeWebSocket.instances.push(this);
+    }
+    close() {}
+  }
+  const events = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
+  vi.stubGlobal("WebSocket", FakeWebSocket);
+  vi.stubGlobal("location", { protocol: "http:", host: "localhost" });
+  vi.stubGlobal("window", { ...events, setTimeout: vi.fn(), clearTimeout: vi.fn() });
+  vi.stubGlobal("document", events);
+
+  // Server rendering has no DOM events, so capture the composer's handlers.
+  const handlers: { click?: () => void; keydown?: (event: object) => void } = {};
+  const previousVNodeHook = options.vnode;
+  options.vnode = (vnode) => {
+    const props = vnode.props as { class?: string; onClick?: () => void; onKeyDown?: (event: object) => void };
+    if (props.class === "chat-send") handlers.click = props.onClick;
+    if (vnode.type === "textarea") handlers.keydown = props.onKeyDown;
+    previousVNodeHook?.(vnode);
+  };
+
+  const socket = new NpcSocket({ onMessage: vi.fn(), onStateChange: vi.fn() });
+  try {
+    socket.connect();
+    const first = FakeWebSocket.instances[0];
+    first.readyState = FakeWebSocket.CLOSING;
+
+    const setDraft = vi.fn();
+    const props: Partial<ChatViewProps> = {
+      draft: "hello",
+      setDraft,
+      onSend: (text, speaker) => socket.send({ type: "input", text, speaker }),
+    };
+    renderChat(props);
+    handlers.click?.();
+    const preventDefault = vi.fn();
+    handlers.keydown?.({ key: "Enter", shiftKey: false, isComposing: false, preventDefault });
+    expect(preventDefault).toHaveBeenCalled();
+    expect(first.send).not.toHaveBeenCalled();
+    expect(setDraft).not.toHaveBeenCalled();
+
+    first.onclose?.();
+    socket.retryNow();
+    const second = FakeWebSocket.instances[1];
+    second.readyState = FakeWebSocket.OPEN;
+    // Reconnecting alone must not resend anything.
+    renderChat(props);
+    expect(second.send).not.toHaveBeenCalled();
+
+    handlers.click?.();
+    expect(second.send).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(second.send.mock.calls[0][0] as string)).toEqual({ type: "input", text: "hello" });
+    expect(setDraft).toHaveBeenCalledExactlyOnceWith("");
+  } finally {
+    socket.close();
+    options.vnode = previousVNodeHook;
+    vi.unstubAllGlobals();
+  }
+});
+
 it.each([
-  ["ja", "アバター主体", "有効なキャラクターにVRMが設定されていません。", "3Dアバターを表示するには、キャラ画面で .vrm ファイルを追加または割り当ててください。"],
+  ["ja", "アバター主体","有効なキャラクターにVRMが設定されていません。", "3Dアバターを表示するには、キャラ画面で .vrm ファイルを追加または割り当ててください。"],
   ["en", "Avatar-led", "The active character has no VRM assigned.", "Add or assign a .vrm file in Characters to show a 3D avatar."],
   ["zh", "以头像为主", "当前启用的角色未设置 VRM。", "前往角色页面添加或分配 .vrm 文件，即可显示 3D 头像。"],
 ] as const)("explains the disabled avatar layout in %s and links to Characters", (locale, label, reason, action) => {

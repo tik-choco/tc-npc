@@ -177,7 +177,7 @@ export interface UseNpcSocketResult {
    */
   ttsSuspended: boolean | null;
   retryConnection: () => void;
-  send: (msg: ClientMessage) => void;
+  send: (msg: ClientMessage) => boolean;
 }
 
 function cap<T>(list: T[], max: number): T[] {
@@ -309,9 +309,7 @@ export function useNpcSocket(): UseNpcSocketResult {
 
   const retryConnection = useCallback(() => socketRef.current?.retryNow(), []);
 
-  const send = useCallback((msg: ClientMessage) => {
-    socketRef.current?.send(msg);
-  }, []);
+  const send = useCallback((msg: ClientMessage) => socketRef.current?.send(msg) ?? false, []);
 
   useEffect(() => {
     let cancelled = false;

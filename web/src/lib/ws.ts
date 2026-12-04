@@ -92,10 +92,12 @@ export class NpcSocket {
     };
   }
 
-  send(msg: ClientMessage): void {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(msg));
-    }
+  /** Returns false when the socket isn't open and nothing was sent. True means
+   *  the socket took the frame, not that the server has received it. */
+  send(msg: ClientMessage): boolean {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+    this.ws.send(JSON.stringify(msg));
+    return true;
   }
 
   close(): void {

@@ -865,8 +865,9 @@ export interface ChatViewProps {
   draft: string;
   setDraft: (draft: StateUpdater<string>) => void;
   /** `speaker` names who is talking, which npc-talk uses to key the affect
-   *  model per conversation partner. Omitted when the field is left blank. */
-  onSend: (text: string, speaker?: string) => void;
+   *  model per conversation partner. Omitted when the field is left blank.
+   *  Returns false if the message wasn't sent, so the draft is kept. */
+  onSend: (text: string, speaker?: string) => boolean;
   onInterrupt: () => void;
   onSuspend: () => void;
   onResume: () => void;
@@ -1139,8 +1140,7 @@ export function ChatView({
     // name as "unknown" anyway, and npc-talk reads "unknown" as "no
     // information about who is speaking", which keeps the current partner
     // rather than reading as a switch away from them.
-    onSend(text, partnerName.trim() || undefined);
-    setDraft("");
+    if (onSend(text, partnerName.trim() || undefined)) setDraft("");
   }
 
   const placeholder = !connected
