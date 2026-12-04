@@ -820,6 +820,7 @@ function SetupPanel({ setup, showAi, t }: { setup: ChatSetup; showAi: boolean; t
 export interface ChatViewProps {
   entries: TimelineEntry[];
   errors: ErrorEntry[];
+  hasProviderError: boolean;
   pending: boolean;
   connectionState: ConnectionState;
   onRetryConnection: () => void;
@@ -869,6 +870,7 @@ export interface ChatViewProps {
 export function ChatView({
   entries,
   errors,
+  hasProviderError,
   pending,
   connectionState,
   onRetryConnection,
@@ -1337,6 +1339,14 @@ export function ChatView({
               <a class="btn btn-ghost btn-small"
                 href={modelIssue === "disabled" ? "#/settings/connection" : "#/settings/connection/tasks"}>
                 {t(modelIssue === "disabled" ? "chat.setup.ai.action" : "chat.model.tasks")}
+              </a>
+            </div>
+          )}
+          {connected && hasProviderError && (
+            <div class="chat-composer-notice" role="status">
+              <span>{t("chat.model.providerError")}</span>
+              <a class="btn btn-ghost btn-small" href="#/settings/connection">
+                {t("chat.setup.ai.action")}
               </a>
             </div>
           )}

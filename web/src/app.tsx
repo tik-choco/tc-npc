@@ -135,6 +135,7 @@ export function App() {
           <ChatView
             entries={npc.timeline}
             errors={npc.errors}
+            hasProviderError={npc.hasProviderError}
             pending={npc.pending}
             connectionState={npc.connectionState}
             onRetryConnection={npc.retryConnection}

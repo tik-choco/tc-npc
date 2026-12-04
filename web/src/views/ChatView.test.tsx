@@ -1,6 +1,7 @@
 import { renderToString } from "preact-render-to-string";
 import { expect, it, vi } from "vitest";
 import { translate, type Lang, type MessageKey } from "../lib/i18n";
+import { settingsTabFromHash } from "../lib/router";
 import { IDLE_SPEAKING_LEVEL } from "../vrm/level";
 import { ChatView, type ChatViewProps } from "./ChatView";
 
@@ -17,6 +18,7 @@ function renderChat(overrides: Partial<ChatViewProps> = {}) {
     <ChatView
       entries={[]}
       errors={[]}
+      hasProviderError={false}
       pending={false}
       connectionState="open"
       onRetryConnection={vi.fn()}
@@ -106,6 +108,32 @@ it.each([
       expect(html).toMatch(/<textarea\b[^>]*\bdisabled\b/);
     }
     expect(renderChat()).not.toContain("chat-connection-banner");
+  } finally {
+    lang = "en";
+  }
+});
+
+it.each([
+  ["ja", "接続先とチャット用モデルを確認してください。", "AI接続を開く"],
+  ["en", "Check the provider connection and selected chat model.", "Open AI connection"],
+  ["zh", "请检查服务连接和所选的聊天模型。", "打开 AI 连接"],
+] as const)("shows provider recovery in %s while connected", (locale, advice, action) => {
+  lang = locale;
+  try {
+    const error = { id: 1, message: "api error (401): unauthorized", ts: 100 };
+    const errors = [error];
+    const html = renderChat({ errors, hasProviderError: true });
+    const notice = html.match(/<div class="chat-composer-notice" role="status">([^]*?)<\/div>/)?.[1];
+    expect(notice).toContain(advice);
+    const link = notice?.match(/<a [^>]*href="([^"]+)">([^<]+)<\/a>/);
+    expect(link?.[2]).toBe(action);
+    expect(settingsTabFromHash(link?.[1] ?? "")).toBe("connection");
+    expect(html).not.toContain("chat-connection-banner");
+
+    expect(renderChat({ errors })).not.toContain(advice);
+    const disconnected = renderChat({ errors, hasProviderError: true, connectionState: "closed" });
+    expect(disconnected).toContain("chat-connection-banner");
+    expect(disconnected).not.toContain(advice);
   } finally {
     lang = "en";
   }

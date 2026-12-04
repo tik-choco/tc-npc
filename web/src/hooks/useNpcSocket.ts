@@ -115,6 +115,7 @@ export interface UseNpcSocketResult {
   position: PositionState | null;
   volume: number;
   errors: ErrorEntry[];
+  hasProviderError: boolean;
   /** Whether the cascade voice loop (mic -> STT -> talk -> TTS) is running,
    *  as last reported by the server's `voice` frame. Server-authoritative:
    *  the チャット tab's 開始/停止 toggle sends `voiceStart`/`voiceStop` and
@@ -285,6 +286,7 @@ export function useNpcSocket(): UseNpcSocketResult {
   const [position, setPosition] = useState<PositionState | null>(null);
   const [volume, setVolume] = useState(0);
   const [errors, setErrors] = useState<ErrorEntry[]>([]);
+  const [hasProviderError, setHasProviderError] = useState(false);
   const [voiceActive, setVoiceActive] = useState(true);
   const [speaking, setSpeaking] = useState(false);
   const [pending, setPending] = useState(false);
@@ -448,7 +450,10 @@ export function useNpcSocket(): UseNpcSocketResult {
           setTimeline((prev) =>
             cap([...prev, { id: nextId(), kind: "chat", role: msg.role, text: msg.text, ts: msg.ts }], MAX_ENTRIES),
           );
-          if (msg.role === "assistant") setPending(false);
+          if (msg.role === "assistant") {
+            setPending(false);
+            setHasProviderError(false);
+          }
           break;
 
         case "silent":
@@ -582,7 +587,10 @@ export function useNpcSocket(): UseNpcSocketResult {
 
         case "response":
           if (msg.status === "error") {
-            setErrors((prev) => cap([...prev, { id: nextId(), message: msg.message ?? "unknown error", ts: now }], MAX_ENTRIES));
+            const message = msg.message ?? "unknown error";
+            setErrors((prev) => cap([...prev, { id: nextId(), message, ts: now }], MAX_ENTRIES));
+            // Match the HTTP API error format emitted by npc_llm::LlmError::Api.
+            if (/^api error \(\d{3}\): /.test(message)) setHasProviderError(true);
           }
           setPending(false);
           break;
@@ -683,6 +691,7 @@ export function useNpcSocket(): UseNpcSocketResult {
     position,
     volume,
     errors,
+    hasProviderError,
     voiceActive,
     speaking,
     speakingLevelRef,
