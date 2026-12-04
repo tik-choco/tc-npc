@@ -54,6 +54,15 @@ export function AiSwitch({ checked, label, change }: { checked: boolean; label: 
   return <button type="button" class="ai-switch" role="switch" aria-checked={checked} aria-label={label} onClick={change}><span /></button>;
 }
 
+/** How long a room may stay "connecting" before we explain why and what to try. */
+export const ROOM_STUCK_MS = 30_000;
+export function RoomConnectHint({ phase, connectingSince, now, t }: { phase: string; connectingSince?: number; now: number; t: AiTranslate }) {
+  if (phase !== "fetching" || connectingSince === undefined || now - connectingSince < ROOM_STUCK_MS) return null;
+  return <div role="status" class="ai-room-hint"><p>{t("roomStuck")}</p>
+    <ul>{(["roomStuckLan", "roomStuckId", "roomStuckNetwork", "roomStuckHttp"] as const).map(key => <li key={key}>{t(key)}</li>)}</ul>
+  </div>;
+}
+
 export function ConnectionCards({ config, mutate, t, status, live }: { config: ConfigDocument; mutate: Mutate; t: AiTranslate; status(p: ProviderEntry): CatalogStatus | undefined; live: MistLive }) {
   return <div class="ai-provider-list">
     <div class="ai-panel-heading"><strong>{t("settings-tab-connection")}</strong><AddConnection config={config} mutate={mutate} t={t} /></div>
@@ -83,6 +92,15 @@ function ConnectionCard({ provider: p, config, mutate, t, status, live }: { prov
   }
   const roomStatus = room ? liveRoom(live, { base_url: p.baseUrl }) : undefined;
   const roomError = live.sync?.error || live.error;
+  const phase = p.enabled === false ? "cache" : room ? roomPhase(roomStatus, roomError) : status?.phase ?? "cache";
+  const connecting = room && phase === "fetching";
+  const [connectingSince, setConnectingSince] = useState<number>(), [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!connecting) { setConnectingSince(undefined); return; }
+    setConnectingSince(Date.now());
+    const timer = setTimeout(() => setNow(Date.now()), ROOM_STUCK_MS);
+    return () => clearTimeout(timer);
+  }, [connecting]);
   const text = p.enabled === false ? t("models-disabled") : room ? t(roomError ? "roomError" : roomStatus?.joined ? "roomConnected" : roomStatus ? "roomSearching" : "roomOffline") :
     status?.phase === "fetching" ? t("models-fetching") : status?.phase === "error" ? t("models-fetch-failed") : t("models-ok", { count: p.models?.length ?? 0 });
   return <article ref={card} class={`ai-provider-card ${p.enabled === false ? "ai-disabled" : ""}`} data-provider-id={p.id}>
@@ -93,13 +111,14 @@ function ConnectionCard({ provider: p, config, mutate, t, status, live }: { prov
         <span class="ai-provider-name"><strong title={p.label}>{p.label}</strong><small title={p.baseUrl}>{room ? roomIdFromBaseUrl(p.baseUrl) : p.baseUrl}</small></span>
         <ChevronDown size={14} class={expanded ? "ai-chevron expanded" : "ai-chevron"} />
       </button>
-      <button ref={anchor} type="button" class={`ai-status ${p.enabled === false ? "cache" : room ? roomPhase(roomStatus, roomError) : status?.phase ?? "cache"} ${p.enabled !== false && roomStatus?.providing ? "providing" : ""}`} aria-label={text} title={text} onClick={() => setDetails(!details)}><i /><span>{text}</span></button>
+      <button ref={anchor} type="button" class={`ai-status ${phase} ${p.enabled !== false && roomStatus?.providing ? "providing" : ""}`} aria-label={text} title={text} onClick={() => setDetails(!details)}><i /><span>{text}</span></button>
       {details && <AiPopover anchor={anchor} close={() => setDetails(false)}><div class="ai-status-detail"><strong>{text}</strong>
         <p>{room ? roomError || t("roomPeers", { count: roomStatus?.peers ?? 0 }) : status?.error}</p>
         {roomStatus && <p>{t(roomStatus.providing ? "roomProviding" : "sharing-stopped")} · {t("models-ok", { count: roomStatus.models.length })}</p>}
         {(room ? live.registration?.updated_at : p.modelsFetchedAt) && <small>{t("connection-updated", { time: (room ? live.registration?.updated_at : p.modelsFetchedAt)! })}</small>}
       </div></AiPopover>}
     </div>
+    {connecting && <RoomConnectHint phase={phase} connectingSince={connectingSince} now={now} t={t} />}
     <div class={`ai-disclosure ${expanded ? "open" : ""}`} inert={!expanded}><div><div class="ai-provider-body">
       <CommitField label={t("provider-label")} value={p.label} commit={label => update({ label })} />
       <CommitField label={t(room ? "room-id" : "connection-base-url")} value={room ? roomIdFromBaseUrl(p.baseUrl) : p.baseUrl} commit={commitUrl} />

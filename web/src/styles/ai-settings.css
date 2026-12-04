@@ -50,6 +50,9 @@
 .ai-commit-field { display: grid; gap: 4px; font-size: 13px; }
 .ai-commit-field > button { justify-self: start; }
 .ai-warning { color: var(--danger-text); font-size: 12px; display: block; overflow-wrap: anywhere; }
+.ai-room-hint { margin: 0 12px 12px; font-size: 12px; color: var(--text); overflow-wrap: anywhere; }
+.ai-room-hint p { margin: 0 0 4px; }
+.ai-room-hint ul { margin: 0; padding-left: 18px; }
 .ai-picker-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text); background: var(--surface); text-align: left; font: inherit; font-size: 13px; }
 .ai-picker-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-picker-trigger svg { flex-shrink: 0; }
