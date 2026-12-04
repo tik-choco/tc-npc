@@ -4,8 +4,11 @@
 //! identical to the Go originals (see agent-common/pkg/bus) so that ported
 //! logic and documentation stay recognizable.
 
+use std::sync::{Arc, Mutex};
+
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast;
+use tokio_util::sync::CancellationToken;
 
 /// Default capacity of the underlying broadcast channel.
 const CHANNEL_CAPACITY: usize = 256;
@@ -24,44 +27,100 @@ pub struct Envelope {
 pub struct BusMessage {
     pub topic: String,
     pub env: Envelope,
+    /// Captured at publication, even if the receiving module is behind.
+    pub reply_token: CancellationToken,
 }
 
 /// In-process broadcast bus. Cheaply cloneable; all clones share the same
 /// underlying channel.
 #[derive(Clone)]
-pub struct Bus(broadcast::Sender<BusMessage>);
+pub struct Bus {
+    tx: broadcast::Sender<BusMessage>,
+    reply_token: Arc<Mutex<CancellationToken>>,
+}
 
 impl Bus {
     pub fn new() -> Self {
         let (tx, _rx) = broadcast::channel(CHANNEL_CAPACITY);
-        Bus(tx)
+        Self { tx, reply_token: Arc::default() }
     }
 
     /// Publish `payload` (any `Serialize`) as `msg_type` on `topic`. Errors
     /// serializing the payload are logged and swallowed, matching the
     /// fire-and-forget semantics of the Go bus client's `Publish`.
     pub fn publish(&self, topic: &str, msg_type: &str, payload: impl Serialize) {
+        self.publish_inner(topic, msg_type, payload, None);
+    }
+
+    /// Publish a reply only if its input has not been interrupted. The check
+    /// and send share the same lock as stop/suspend publication.
+    pub fn publish_reply(
+        &self,
+        reply_token: &CancellationToken,
+        topic: &str,
+        msg_type: &str,
+        payload: impl Serialize,
+    ) -> bool {
+        self.publish_inner(topic, msg_type, payload, Some(reply_token))
+    }
+
+    fn publish_inner(
+        &self,
+        topic: &str,
+        msg_type: &str,
+        payload: impl Serialize,
+        reply_token: Option<&CancellationToken>,
+    ) -> bool {
         let value = match serde_json::to_value(payload) {
             Ok(v) => v,
             Err(err) => {
                 tracing::warn!(topic, msg_type, error = %err, "bus: failed to serialize payload");
-                return;
+                return false;
             }
         };
+        let mut current = self.reply_token.lock().unwrap();
+        if reply_token.is_some_and(CancellationToken::is_cancelled) {
+            return false;
+        }
+        if cancels_replies(topic, msg_type, &value) {
+            std::mem::take(&mut *current).cancel();
+        }
         let msg = BusMessage {
             topic: topic.to_string(),
             env: Envelope {
                 r#type: msg_type.to_string(),
                 payload: value,
             },
+            reply_token: current.clone(),
         };
         // A send error just means there are currently no subscribers; that's
         // fine for a fire-and-forget bus.
-        let _ = self.0.send(msg);
+        let _ = self.tx.send(msg);
+        true
+    }
+
+    pub fn cancel_replies(&self) {
+        std::mem::take(&mut *self.reply_token.lock().unwrap()).cancel();
+    }
+
+    /// Capture the token for a model request started without a bus input.
+    pub fn reply_token(&self) -> CancellationToken {
+        self.reply_token.lock().unwrap().clone()
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<BusMessage> {
-        self.0.subscribe()
+        self.tx.subscribe()
+    }
+}
+
+fn cancels_replies(topic: &str, msg_type: &str, payload: &serde_json::Value) -> bool {
+    match (topic, msg_type) {
+        (topic::INTERRUPT, msg::SUSPEND | msg::INTERRUPT | msg::VOICE_STOP) => true,
+        (topic::ACTION, msg::COMMAND) => payload["text"]
+            .as_str()
+            .and_then(|text| text.split_whitespace().next())
+            .is_some_and(|command| command.eq_ignore_ascii_case("stop")),
+        _ => false,
     }
 }
 
@@ -121,6 +180,7 @@ pub mod msg {
     pub const SPEECH: &str = "speech";
     pub const VISION: &str = "vision";
     pub const ACTION: &str = "action";
+    pub const COMMAND: &str = "command";
     pub const TTS: &str = "tts";
     pub const SUSPEND: &str = "suspend";
     pub const RESUME: &str = "resume";
@@ -174,5 +234,21 @@ mod tests {
         assert_eq!(received.topic, topic::CHAT);
         assert_eq!(received.env.r#type, msg::CHAT_RESPONSE);
         assert_eq!(received.env.payload["text"], "hi");
+    }
+
+    #[test]
+    fn stop_invalidates_even_unread_inputs() {
+        let bus = Bus::new();
+        let mut rx = bus.subscribe();
+        bus.publish(topic::SENSE, msg::SPEECH, "old");
+        bus.publish(topic::ACTION, msg::COMMAND, serde_json::json!({ "text": " STOP " }));
+        bus.publish(topic::SENSE, msg::SPEECH, "new");
+
+        let old = rx.try_recv().unwrap();
+        rx.try_recv().unwrap(); // stop command
+        let new = rx.try_recv().unwrap();
+        assert!(!bus.publish_reply(&old.reply_token, topic::CHAT, msg::CHAT_RESPONSE, "stale"));
+        assert!(bus.publish_reply(&new.reply_token, topic::CHAT, msg::CHAT_RESPONSE, "current"));
+        assert_eq!(rx.try_recv().unwrap().env.payload, "current");
     }
 }

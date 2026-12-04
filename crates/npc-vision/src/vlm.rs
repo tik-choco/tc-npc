@@ -5,6 +5,7 @@ use npc_core::{msg, topic, Bus};
 use npc_llm::{
     ChatContent, ChatMessage, ChatRequest, LlmClient, ResponseMessage, Tool, ToolCall,
 };
+use tokio_util::sync::CancellationToken;
 
 const TOOL_NAME: &str = "robot_command";
 /// Only offered to the model when `config.vision.person_detection` is
@@ -31,6 +32,7 @@ pub async fn analyze_image(
     bus: &Bus,
     person_detection: bool,
 ) -> anyhow::Result<String> {
+    let reply_token = bus.reply_token();
     let user_text = match memory_context {
         Some(ctx) if !ctx.is_empty() => format!(
             "【短期記憶】: {ctx}\n\n現在の視界を分析し、必要に応じて行動を選択してください。"
@@ -72,7 +74,7 @@ pub async fn analyze_image(
 
     let mut action_results: Vec<String> = Vec::new();
     for call in &tool_calls {
-        let result = execute_tool_call(call, bus);
+        let result = execute_tool_call(call, bus, &reply_token);
         action_results.push(result.clone());
         messages.push(ChatMessage::tool_result(call.id.clone(), result));
     }
@@ -145,9 +147,9 @@ fn build_tools(person_detection: bool) -> Vec<Tool> {
 /// returning the text fed back to the model as the tool result. Unknown tool
 /// names (anything but `robot_command`/`observe_person`) get the same error
 /// shape either way.
-fn execute_tool_call(call: &ToolCall, bus: &Bus) -> String {
+fn execute_tool_call(call: &ToolCall, bus: &Bus, reply_token: &CancellationToken) -> String {
     match call.function.name.as_str() {
-        TOOL_NAME => execute_robot_command(call, bus),
+        TOOL_NAME => execute_robot_command(call, bus, reply_token),
         PERSON_TOOL_NAME => execute_observe_person(call, bus),
         other => format!("Error executing tool: unknown tool '{other}'"),
     }
@@ -157,7 +159,7 @@ fn execute_tool_call(call: &ToolCall, bus: &Bus) -> String {
 /// string to `agent:action`/`action` (matching the Go wire format, where
 /// `Payload` was the command string itself, not an object), and return the
 /// text fed back to the model as the tool result.
-fn execute_robot_command(call: &ToolCall, bus: &Bus) -> String {
+fn execute_robot_command(call: &ToolCall, bus: &Bus, reply_token: &CancellationToken) -> String {
     #[derive(serde::Deserialize)]
     struct Args {
         command: String,
@@ -165,8 +167,11 @@ fn execute_robot_command(call: &ToolCall, bus: &Bus) -> String {
 
     match serde_json::from_str::<Args>(&call.function.arguments) {
         Ok(args) => {
-            bus.publish(topic::ACTION, msg::ACTION, args.command.clone());
-            format!("Successfully sent command: {}", args.command)
+            if bus.publish_reply(reply_token, topic::ACTION, msg::ACTION, &args.command) {
+                format!("Successfully sent command: {}", args.command)
+            } else {
+                "Command interrupted".to_string()
+            }
         }
         Err(err) => format!("Error executing tool: {err}"),
     }
@@ -256,7 +261,7 @@ mod tests {
                 "note": "waving"
             }),
         );
-        let result = execute_tool_call(&call, &bus);
+        let result = execute_tool_call(&call, &bus, &bus.reply_token());
         assert!(result.contains("blue hoodie, short black hair"));
 
         let received = rx.try_recv().expect("expected a published message");
@@ -274,7 +279,7 @@ mod tests {
         let mut rx = bus.subscribe();
 
         let call = tool_call(PERSON_TOOL_NAME, serde_json::json!({ "appearance": "red cap" }));
-        execute_tool_call(&call, &bus);
+        execute_tool_call(&call, &bus, &bus.reply_token());
 
         let received = rx.try_recv().expect("expected a published message");
         assert_eq!(received.env.payload["name"], "");
@@ -287,7 +292,7 @@ mod tests {
         let mut rx = bus.subscribe();
 
         let call = tool_call(TOOL_NAME, serde_json::json!({ "command": "jump" }));
-        let result = execute_tool_call(&call, &bus);
+        let result = execute_tool_call(&call, &bus, &bus.reply_token());
         assert_eq!(result, "Successfully sent command: jump");
 
         let received = rx.try_recv().expect("expected a published message");
@@ -297,10 +302,22 @@ mod tests {
     }
 
     #[test]
+    fn interrupted_vision_reply_does_not_publish_an_action() {
+        let bus = Bus::new();
+        let reply_token = bus.reply_token();
+        bus.publish(topic::INTERRUPT, msg::SUSPEND, serde_json::json!({}));
+        let mut rx = bus.subscribe();
+
+        let call = tool_call(TOOL_NAME, serde_json::json!({ "command": "jump" }));
+        assert_eq!(execute_tool_call(&call, &bus, &reply_token), "Command interrupted");
+        assert!(matches!(rx.try_recv(), Err(tokio::sync::broadcast::error::TryRecvError::Empty)));
+    }
+
+    #[test]
     fn unknown_tool_name_returns_error_string_unchanged() {
         let bus = Bus::new();
         let call = tool_call("bogus_tool", serde_json::json!({}));
-        let result = execute_tool_call(&call, &bus);
+        let result = execute_tool_call(&call, &bus, &bus.reply_token());
         assert_eq!(result, "Error executing tool: unknown tool 'bogus_tool'");
     }
 }

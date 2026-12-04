@@ -33,17 +33,13 @@ fn is_known_command(name: &str) -> bool {
 /// Ports `CLI.Run`'s per-line dispatch: parse the first whitespace-separated
 /// token as a command name; if it isn't one of ours, treat the whole line
 /// as natural language and hand it to the LLM action-chat flow.
-pub async fn execute_command(state: Arc<ActionState>, text: &str) {
+pub async fn execute_command(state: Arc<ActionState>, text: String, reply_token: CancellationToken) {
     let parts: Vec<&str> = text.split_whitespace().collect();
     let Some(first) = parts.first() else { return };
     let cmd = first.to_lowercase();
 
     if !is_known_command(&cmd) {
-        let state = state.clone();
-        let text = text.to_string();
-        tokio::spawn(async move {
-            crate::llm_action::chat_with_action(state, text).await;
-        });
+        crate::llm_action::chat_with_action(state, text, reply_token).await;
         return;
     }
 
@@ -52,7 +48,7 @@ pub async fn execute_command(state: Arc<ActionState>, text: &str) {
     if IMMEDIATE_COMMANDS.contains(&cmd.as_str()) {
         run_immediate(&state, &cmd).await;
     } else {
-        execute_actions(state, vec![ActionItem { name: cmd, args }]).await;
+        execute_actions(&state, vec![ActionItem { name: cmd, args }], &state.shutdown).await;
     }
 }
 
@@ -129,25 +125,40 @@ pub async fn stop_active_task(state: &Arc<ActionState>) {
 /// Ports `CLI.ExecuteActions`: cancels any previous sequence, then runs
 /// `items` in order as a new cancellable background task, checking
 /// cancellation between each item.
-pub async fn execute_actions(state: Arc<ActionState>, items: Vec<ActionItem>) {
-    stop_active_task(&state).await;
+pub async fn execute_actions(
+    state: &Arc<ActionState>,
+    items: Vec<ActionItem>,
+    parent_token: &CancellationToken,
+) {
+    if parent_token.is_cancelled() || state.shutdown.is_cancelled() {
+        return;
+    }
+    stop_active_task(state).await;
 
-    let token = state.shutdown.child_token();
+    let mut active = state.active.lock().unwrap();
+    if parent_token.is_cancelled() || state.shutdown.is_cancelled() {
+        return;
+    }
+
+    let token = parent_token.child_token();
     let run_state = state.clone();
     let run_token = token.clone();
     let handle = tokio::spawn(async move {
         for item in items {
-            if run_token.is_cancelled() {
+            let log = format!("[Action] Executing: {} {:?}", item.name, item.args);
+            if run_state.shutdown.is_cancelled() || !run_state.log_reply(&run_token, log) {
                 run_state.log("[Action] Sequence cancelled");
                 return;
             }
-            run_state.log(format!("[Action] Executing: {} {:?}", item.name, item.args));
+            if run_token.is_cancelled() {
+                return;
+            }
             run_command(&run_state, &item.name, &item.args, &run_token).await;
         }
         run_state.log("[Action] Task sequence completed");
     });
 
-    *state.active.lock().unwrap() = Some(ActiveTask { token, handle });
+    *active = Some(ActiveTask { token, handle });
 }
 
 /// Ports `CLI.runAction`: dispatches a single named command with its args.

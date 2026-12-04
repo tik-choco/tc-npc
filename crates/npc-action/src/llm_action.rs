@@ -1,10 +1,10 @@
 //! Natural-language-to-actions chat flow (ports Go `ChatAgent.ChatWithAction`
 //! plus `buildSystemPrompt`/`updateSystemPrompt` in `internal/agent/agent.go`).
 
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use npc_llm::{ChatMessage, ChatRequest, ResponseFormat};
+use tokio_util::sync::CancellationToken;
 
 use crate::dispatcher::execute_actions;
 use crate::state::ActionState;
@@ -132,52 +132,56 @@ fn trim_history(history: &mut Vec<ChatMessage>, history_size: usize) {
 /// concurrency guard from `cli/handler.go` (`actionSem`, size-1 semaphore):
 /// only one NL round-trip runs at a time. A request arriving while one is in
 /// flight is logged and dropped rather than queued.
-pub async fn chat_with_action(state: Arc<ActionState>, query: String) {
-    if state
-        .chat_busy
-        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-        .is_err()
-    {
-        state.log(format!(
-            "[Chat] 別の指示を処理中のため、このメッセージは破棄されました: {query}"
-        ));
+pub async fn chat_with_action(state: Arc<ActionState>, query: String, reply_token: CancellationToken) {
+    let Ok(mut history) = state.chat_history.try_lock() else {
+        state.log_reply(
+            &reply_token,
+            format!("[Chat] 別の指示を処理中のため、このメッセージは破棄されました: {query}"),
+        );
         return;
-    }
+    };
 
-    let result = do_chat_with_action(&state, &query).await;
-    state.chat_busy.store(false, Ordering::SeqCst);
+    let result = tokio::select! {
+        biased;
+        _ = state.shutdown.cancelled() => return,
+        _ = reply_token.cancelled() => return,
+        result = do_chat_with_action(&state, &query, &mut history) => result,
+    };
+    drop(history);
 
     match result {
         Ok(resp) => {
-            state.log(resp.message.clone());
-            if !resp.actions.is_empty() {
-                execute_actions(state.clone(), resp.actions).await;
+            if state.log_reply(&reply_token, resp.message) && !resp.actions.is_empty() {
+                execute_actions(&state, resp.actions, &reply_token).await;
             }
         }
-        Err(e) => state.log(format!("Error: {e}")),
+        Err(e) => {
+            state.log_reply(&reply_token, format!("Error: {e}"));
+        }
     }
 }
 
-async fn do_chat_with_action(state: &Arc<ActionState>, query: &str) -> anyhow::Result<ActionResponse> {
+async fn do_chat_with_action(
+    state: &ActionState,
+    query: &str,
+    history: &mut Vec<ChatMessage>,
+) -> anyhow::Result<ActionResponse> {
     let history_size = (state.config.talk.history_size as usize).max(1);
 
-    let mut history = state.chat_history.lock().await;
-    history[0] = ChatMessage::system(dynamic_system_prompt(state));
-    history.push(ChatMessage::user(query.to_string()));
-    trim_history(&mut history, history_size);
+    let mut messages = history.clone();
+    messages[0] = ChatMessage::system(dynamic_system_prompt(state));
+    messages.push(ChatMessage::user(query.to_string()));
+    trim_history(&mut messages, history_size);
 
-    let mut req = ChatRequest::new(state.model.clone(), history.clone());
+    let mut req = ChatRequest::new(state.model.clone(), messages.clone());
     req.response_format = Some(ResponseFormat::json_object());
 
-    let resp = state
-        .llm
-        .chat(req)
-        .await
-        .map_err(|e| anyhow::anyhow!("chat error: {e}"))?;
+    let resp = state.llm.chat(req).await;
+    *history = messages;
+    let resp = resp.map_err(|e| anyhow::anyhow!("chat error: {e}"))?;
     let content = resp.content().unwrap_or_default().to_string();
 
     history.push(ChatMessage::assistant(content.clone()));
-    drop(history);
 
     // A malformed/non-JSON reply falls back to a plain message with no
     // actions, matching Go's `ChatWithAction` fallback on unmarshal error.

@@ -312,10 +312,7 @@ pub fn execute_action(bus: &npc_core::bus::Bus, action: &ScheduledAction) -> boo
             if text.trim().is_empty() {
                 return false;
             }
-            // `"command"` is npc-action's local message type (see its
-            // `MSG_TYPE_COMMAND`), not one of `npc_core::bus::msg`'s shared
-            // constants, so it's spelled out here too.
-            bus.publish(topic::ACTION, "command", json!({ "text": text }));
+            bus.publish(topic::ACTION, msg::COMMAND, json!({ "text": text }));
         }
         ScheduledAction::Chat { content } => {
             if content.trim().is_empty() {

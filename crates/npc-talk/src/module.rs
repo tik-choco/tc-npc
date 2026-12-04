@@ -99,6 +99,7 @@ impl Module for TalkModule {
 
             tokio::select! {
                 _ = ctx.shutdown.cancelled() => {
+                    ctx.bus.cancel_replies();
                     tracing::info!("npc-talk: shutdown requested, stopping");
                     break;
                 }
@@ -213,14 +214,19 @@ fn handle_bus_message(engine: &Arc<ChatEngine>, state: &mut TalkState, bus_msg: 
                     } else {
                         tracing::info!(content = %content, speaker = ?speaker, request_id = ?request_id, "npc-talk: received speech input");
                         let engine = engine.clone();
+                        let reply_token = bus_msg.reply_token;
                         tokio::spawn(async move {
                             let content = if transliterate_name {
-                                maybe_transliterate_event_name(&engine, content, speaker.as_deref()).await
+                                tokio::select! {
+                                    biased;
+                                    _ = reply_token.cancelled() => String::new(),
+                                    content = maybe_transliterate_event_name(&engine, content, speaker.as_deref()) => content,
+                                }
                             } else {
                                 content
                             };
                             if let Err(err) = engine
-                                .chat_with_context(&content, speaker.as_deref(), request_id.as_deref())
+                                .chat_with_reply_token(&content, speaker.as_deref(), request_id.as_deref(), &reply_token)
                                 .await
                             {
                                 tracing::error!(error = %err, "npc-talk: chat turn failed");
@@ -454,6 +460,7 @@ mod tests {
     fn config_updated(config: &Config) -> BusMessage {
         BusMessage {
             topic: topic::CONFIG.to_string(),
+            reply_token: Default::default(),
             env: Envelope {
                 r#type: msg::CONFIG_UPDATED.to_string(),
                 payload: serde_json::to_value(config).unwrap(),
@@ -505,6 +512,7 @@ mod tests {
             &mut state,
             BusMessage {
                 topic: topic::CONFIG.to_string(),
+                reply_token: Default::default(),
                 env: Envelope {
                     r#type: msg::CONFIG_UPDATED.to_string(),
                     payload: serde_json::json!("not a config"),
@@ -522,6 +530,7 @@ mod tests {
 
         let interrupt = |kind: &str| BusMessage {
             topic: topic::INTERRUPT.to_string(),
+            reply_token: Default::default(),
             env: Envelope {
                 r#type: kind.to_string(),
                 payload: serde_json::json!({}),
@@ -604,6 +613,7 @@ mod tests {
 
         let msg = BusMessage {
             topic: topic::MEM.to_string(),
+            reply_token: Default::default(),
             env: Envelope {
                 r#type: msg::PERSON_MEMORY.to_string(),
                 payload: serde_json::json!({

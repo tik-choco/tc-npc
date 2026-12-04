@@ -346,7 +346,7 @@ async fn handle_client_message(state: &AppState, client_id: u64, text: &str) {
             state
                 .ctx
                 .bus
-                .publish(topic::ACTION, "command", serde_json::json!({ "text": text }));
+                .publish(topic::ACTION, msg::COMMAND, serde_json::json!({ "text": text }));
         }
         ClientMsg::Interrupt => {
             // Dedicated "interrupt" type on agent:interrupt, distinct from

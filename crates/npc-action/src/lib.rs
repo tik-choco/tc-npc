@@ -30,11 +30,10 @@ mod osc;
 mod state;
 mod types;
 
-use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, RwLock};
 
 use async_trait::async_trait;
-use npc_core::{msg, topic, Config, Envelope, Module, ModuleCtx};
+use npc_core::{msg, topic, BusMessage, Config, Module, ModuleCtx};
 use npc_llm::{ChatMessage, LlmClient};
 use serde_json::Value;
 use tokio::sync::broadcast::error::RecvError;
@@ -46,12 +45,6 @@ use navigator::Navigator;
 use actuator::Actuator;
 use osc::VrcClient;
 use state::{ActionState, MapData};
-
-/// Bus message `type` for a plain command dispatch (`{"text": "..."}`).
-/// Not among `npc_core::bus::msg`'s constants (which mirror only the Go
-/// suite's cross-service message types), so it's a local literal here —
-/// npc-server is expected to publish exactly this string on `agent:action`.
-const MSG_TYPE_COMMAND: &str = "command";
 
 struct ActionModule;
 
@@ -100,7 +93,6 @@ impl Module for ActionModule {
             model: resolved_llm.model,
             static_system_prompt: static_system_prompt.clone(),
             chat_history: AsyncMutex::new(vec![ChatMessage::system(static_system_prompt)]),
-            chat_busy: AtomicBool::new(false),
             active: Mutex::new(None),
         });
 
@@ -110,6 +102,7 @@ impl Module for ActionModule {
         loop {
             tokio::select! {
                 _ = ctx.shutdown.cancelled() => {
+                    ctx.bus.cancel_replies();
                     dispatcher::stop_active_task(&state).await;
                     break;
                 }
@@ -125,7 +118,7 @@ impl Module for ActionModule {
                             if bus_msg.topic != topic::ACTION {
                                 continue;
                             }
-                            handle_bus_message(state.clone(), bus_msg.env);
+                            handle_bus_message(state.clone(), bus_msg);
                         }
                         Err(RecvError::Lagged(skipped)) => {
                             tracing::warn!(skipped, "npc-action: bus receiver lagged, some messages dropped");
@@ -159,7 +152,7 @@ fn handle_config_updated(state: &Arc<ActionState>, payload: Value) {
     }
 }
 
-fn handle_bus_message(state: Arc<ActionState>, env: Envelope) {
+fn handle_bus_message(state: Arc<ActionState>, BusMessage { env, reply_token, .. }: BusMessage) {
     match env.r#type.as_str() {
         t if t == msg::ACTION => {
             let Some(text) = extract_text(&env.payload) else {
@@ -167,16 +160,16 @@ fn handle_bus_message(state: Arc<ActionState>, env: Envelope) {
                 return;
             };
             tokio::spawn(async move {
-                llm_action::chat_with_action(state, text).await;
+                llm_action::chat_with_action(state, text, reply_token).await;
             });
         }
-        MSG_TYPE_COMMAND => {
+        msg::COMMAND => {
             let Some(text) = env.payload.get("text").and_then(Value::as_str).map(str::to_string) else {
                 tracing::warn!("npc-action: 'command' message missing text payload");
                 return;
             };
             tokio::spawn(async move {
-                dispatcher::execute_command(state, &text).await;
+                dispatcher::execute_command(state, text, reply_token).await;
             });
         }
         other => {

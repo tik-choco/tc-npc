@@ -2,7 +2,6 @@
 //! LLM client + chat history, and the single "active background task" slot
 //! that `ExecuteActions`/`stopActiveTask` used to guard in Go.
 
-use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, RwLock};
 
 use npc_core::config::{LocationConfig, RouteConfig};
@@ -86,10 +85,8 @@ pub struct ActionState {
     /// needs the model name on every request.
     pub model: String,
     pub static_system_prompt: String,
+    /// Also guards the single in-flight natural-language request.
     pub chat_history: AsyncMutex<Vec<ChatMessage>>,
-    /// Guards `ChatWithAction`: only one NL round-trip runs at a time: new
-    /// requests are dropped (and logged) while one is in flight.
-    pub chat_busy: AtomicBool,
 
     pub active: Mutex<Option<ActiveTask>>,
 }
@@ -99,6 +96,10 @@ impl ActionState {
     /// `fmt.Println`/`fmt.Printf` the Go CLI used to write to stdout.
     pub fn log(&self, text: impl Into<String>) {
         self.bus.publish("npc:ui", "action_log", serde_json::json!({ "text": text.into() }));
+    }
+
+    pub fn log_reply(&self, reply_token: &CancellationToken, text: String) -> bool {
+        self.bus.publish_reply(reply_token, npc_core::topic::UI, "action_log", serde_json::json!({ "text": text }))
     }
 
     /// Current locations, cloned out of the hot-reloadable lock.

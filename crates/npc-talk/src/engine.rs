@@ -11,6 +11,7 @@ use npc_core::{msg, topic, Bus};
 use npc_llm::{ChatContent, ChatMessage, LlmClient, ResponseMessage};
 use regex::Regex;
 use tokio::sync::Mutex;
+use tokio_util::sync::CancellationToken;
 
 use crate::affect::{AffectState, PartnerAffect};
 use crate::style::{is_silence, sanitize_reply, SPOKEN_REPLY_RULES};
@@ -264,7 +265,22 @@ impl ChatEngine {
         speaker: Option<&str>,
         request_id: Option<&str>,
     ) -> anyhow::Result<String> {
-        let result = self.run_turn(input, speaker, request_id).await;
+        let reply_token = self.bus.reply_token();
+        self.chat_with_reply_token(input, speaker, request_id, &reply_token).await
+    }
+
+    pub(crate) async fn chat_with_reply_token(
+        &self,
+        input: &str,
+        speaker: Option<&str>,
+        request_id: Option<&str>,
+        reply_token: &CancellationToken,
+    ) -> anyhow::Result<String> {
+        let result = tokio::select! {
+            biased;
+            _ = reply_token.cancelled() => Err(anyhow::anyhow!("Reply stopped")),
+            result = self.run_turn(input, speaker, request_id, reply_token) => result,
+        };
 
         // A turn that fails outright publishes neither `chat_response` nor
         // `chat_silent`, so a client waiting on this request would otherwise
@@ -289,13 +305,14 @@ impl ChatEngine {
         result
     }
 
-    /// The turn itself. Split out of [`Self::chat_with_context`] so that
+    /// The turn itself. Split out of [`Self::chat_with_reply_token`] so that
     /// wrapper can observe any error on the way out; call that, not this.
     async fn run_turn(
         &self,
         input: &str,
         speaker: Option<&str>,
         request_id: Option<&str>,
+        reply_token: &CancellationToken,
     ) -> anyhow::Result<String> {
         let mut guard = match self.state.try_lock() {
             Ok(guard) => guard,
@@ -333,24 +350,16 @@ impl ChatEngine {
                     // silence enabled it ends the turn outright instead of
                     // handing TTS something with nothing in it to say.
                     if self.allow_silence && is_silence(&reply) {
+                        self.publish_silence(input, "closing", speaker, request_id, reply_token)?;
                         guard.history.push(ChatMessage::user(input.to_string()));
                         trim_history(&mut guard.history, self.history_size);
-                        drop(guard);
-                        self.publish_silence(input, "closing", speaker, request_id);
                         return Ok(String::new());
                     }
 
+                    self.publish_response(input, &reply, speaker, request_id, reply_token)?;
                     guard.history.push(ChatMessage::user(input.to_string()));
                     guard.history.push(ChatMessage::assistant(reply.clone()));
                     trim_history(&mut guard.history, self.history_size);
-                    drop(guard);
-
-                    self.bus.publish(
-                        topic::CHAT,
-                        msg::CHAT_RESPONSE,
-                        chat_response_payload(&reply, input, request_id),
-                    );
-                    self.bus.publish(topic::CHAT, msg::CHAT_LOG, chat_log_payload(input, &reply, speaker));
 
                     return Ok(reply);
                 }
@@ -393,8 +402,8 @@ impl ChatEngine {
 
         messages.extend(guard.history.iter().cloned());
 
-        let user_msg = ChatMessage::user(input.to_string());
-        messages.push(user_msg.clone());
+        let turn_start = messages.len();
+        messages.push(ChatMessage::user(input.to_string()));
 
         let tool_defs = {
             let defs = self.tools.definitions();
@@ -407,8 +416,6 @@ impl ChatEngine {
 
         let mut resp = self.chat_with_tools(messages.clone(), tool_defs.clone()).await?;
 
-        guard.history.push(user_msg);
-
         while resp.tool_calls.as_ref().is_some_and(|tc| !tc.is_empty()) {
             let tool_calls = resp.tool_calls.clone().unwrap_or_default();
             let assistant_msg = ChatMessage {
@@ -417,15 +424,13 @@ impl ChatEngine {
                 tool_calls: Some(tool_calls.clone()),
                 tool_call_id: None,
             };
-            messages.push(assistant_msg.clone());
-            guard.history.push(assistant_msg);
+            messages.push(assistant_msg);
 
             for tc in &tool_calls {
                 tracing::info!(name = %tc.function.name, args = %tc.function.arguments, "npc-talk: tool call");
                 let result = self.tools.execute(&tc.function.name, &tc.function.arguments).await;
                 let tool_msg = ChatMessage::tool_result(tc.id.clone(), result);
-                messages.push(tool_msg.clone());
-                guard.history.push(tool_msg);
+                messages.push(tool_msg);
             }
 
             resp = self.chat_with_tools(messages.clone(), tool_defs.clone()).await?;
@@ -474,9 +479,9 @@ impl ChatEngine {
         // one. The user's utterance is still recorded, so what was said is
         // still remembered even though it went unanswered.
         if self.allow_silence && is_silence(&final_content) {
+            self.publish_silence(input, "declined", speaker, request_id, reply_token)?;
+            guard.history.extend(messages.drain(turn_start..));
             trim_history(&mut guard.history, self.history_size);
-            drop(guard);
-            self.publish_silence(input, "declined", speaker, request_id);
             return Ok(String::new());
         }
 
@@ -484,23 +489,33 @@ impl ChatEngine {
             final_content = " ".to_string();
         }
 
+        self.publish_response(input, &final_content, speaker, request_id, reply_token)?;
+        guard.history.extend(messages.drain(turn_start..));
         guard.history.push(ChatMessage::assistant(final_content.clone()));
         trim_history(&mut guard.history, self.history_size);
 
-        drop(guard);
-
-        self.bus.publish(
-            topic::CHAT,
-            msg::CHAT_RESPONSE,
-            chat_response_payload(&final_content, input, request_id),
-        );
-        self.bus.publish(
-            topic::CHAT,
-            msg::CHAT_LOG,
-            chat_log_payload(input, &final_content, speaker),
-        );
-
         Ok(final_content)
+    }
+
+    fn publish_response(
+        &self,
+        input: &str,
+        reply: &str,
+        speaker: Option<&str>,
+        request_id: Option<&str>,
+        reply_token: &CancellationToken,
+    ) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            self.bus.publish_reply(
+                reply_token,
+                topic::CHAT,
+                msg::CHAT_RESPONSE,
+                chat_response_payload(reply, input, request_id),
+            ),
+            "Reply stopped"
+        );
+        self.bus.publish_reply(reply_token, topic::CHAT, msg::CHAT_LOG, chat_log_payload(input, reply, speaker));
+        Ok(())
     }
 
     /// Announce a turn the NPC chose not to answer: `chat_silent` for the
@@ -518,14 +533,26 @@ impl ChatEngine {
     /// handling of `msg::CHAT_SILENT`). Forgetting to thread it through here
     /// specifically would leave that client's `input` waiting forever
     /// whenever the NPC's answer to it was silence.
-    fn publish_silence(&self, input: &str, reason: &str, speaker: Option<&str>, request_id: Option<&str>) {
-        tracing::info!(reason, input = %input, request_id = ?request_id, "npc-talk: staying silent this turn");
-        self.bus.publish(
-            topic::CHAT,
-            msg::CHAT_SILENT,
-            chat_silent_payload(input, reason, request_id),
+    fn publish_silence(
+        &self,
+        input: &str,
+        reason: &str,
+        speaker: Option<&str>,
+        request_id: Option<&str>,
+        reply_token: &CancellationToken,
+    ) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            self.bus.publish_reply(
+                reply_token,
+                topic::CHAT,
+                msg::CHAT_SILENT,
+                chat_silent_payload(input, reason, request_id),
+            ),
+            "Reply stopped"
         );
-        self.bus.publish(topic::CHAT, msg::CHAT_LOG, chat_log_payload(input, "", speaker));
+        tracing::info!(reason, input = %input, request_id = ?request_id, "npc-talk: staying silent this turn");
+        self.bus.publish_reply(reply_token, topic::CHAT, msg::CHAT_LOG, chat_log_payload(input, "", speaker));
+        Ok(())
     }
 
     /// The built-in spoken-reply rules as a system message, or `None` when

@@ -113,7 +113,7 @@ fn handle(
     affect_history: &Arc<Mutex<VecDeque<AffectHistoryEntry>>>,
     bus_msg: BusMessage,
 ) {
-    let BusMessage { topic: bus_topic, env } = bus_msg;
+    let BusMessage { topic: bus_topic, env, .. } = bus_msg;
 
     match bus_topic.as_str() {
         t if t == topic::CHAT => {

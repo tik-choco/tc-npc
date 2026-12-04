@@ -3534,8 +3534,10 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-trait",
+ "axum",
  "npc-core",
  "npc-llm",
+ "npc-talk",
  "rosc",
  "serde",
  "serde_json",
@@ -3680,6 +3682,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "tokio-util",
  "tracing",
 ]
 

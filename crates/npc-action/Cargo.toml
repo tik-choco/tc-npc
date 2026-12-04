@@ -16,3 +16,7 @@ anyhow = { workspace = true }
 tracing = { workspace = true }
 async-trait = { workspace = true }
 rosc = "0.10"
+
+[dev-dependencies]
+axum = "0.7"
+npc-talk = { workspace = true }
