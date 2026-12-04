@@ -446,7 +446,7 @@ function followGrowth(el: HTMLElement, anim: Animation): void {
  * translation already in place (a reload's history backfill, say) isn't
  * growing into anything.
  */
-function useGrowOnChange(signature: string): RefObject<HTMLDivElement> {
+export function useGrowOnChange(signature: string): RefObject<HTMLDivElement> {
   const ref = useRef<HTMLDivElement | null>(null);
   const last = useRef<{ w: number; h: number } | null>(null);
 

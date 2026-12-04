@@ -185,6 +185,14 @@
   pointer-events: none;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .chat-voice--on .chat-voice-glyph::after {
+    opacity: 0.5;
+    transform: none;
+    transition: none;
+  }
+}
+
 /* --- Transcript ---------------------------------------------------------- */
 
 /* Positioning context for the floating jump-to-latest button, which has to
