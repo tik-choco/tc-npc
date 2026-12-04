@@ -1,11 +1,13 @@
 import { renderToString } from "preact-render-to-string";
 import { expect, it, vi } from "vitest";
-import { translate, type MessageKey } from "../lib/i18n";
+import { translate, type Lang, type MessageKey } from "../lib/i18n";
 import { IDLE_SPEAKING_LEVEL } from "../vrm/level";
 import { ChatView, type ChatViewProps } from "./ChatView";
 
+let lang: Lang = "en";
+
 vi.mock("../hooks/useI18n", () => ({
-  useI18n: () => ({ lang: "en", t: (key: MessageKey) => translate("en", key) }),
+  useI18n: () => ({ lang, t: (key: MessageKey) => translate(lang, key) }),
 }));
 vi.mock("../components/ChatSidebar", () => ({ ChatSidebar: () => null }));
 vi.mock("../components/VrmStage", () => ({ VrmStage: () => null }));
@@ -17,6 +19,7 @@ function renderChat(overrides: Partial<ChatViewProps> = {}) {
       errors={[]}
       pending={false}
       connectionState="open"
+      onRetryConnection={vi.fn()}
       version={null}
       character={{ id: "character", name: "Mika" }}
       avatar={null}
@@ -84,4 +87,26 @@ it("includes translated replies in the polite transcript log", () => {
   expect(transcript?.[2]).toContain(text);
   expect(transcript?.[2]).toContain('class="chat-translation-text">おはよう</span>');
   expect(transcript?.[2]).toContain('class="chat-translation-text">Bonjour</span>');
+});
+
+it.each([
+  ["ja", "チャットに再接続しています…", "再試行"],
+  ["en", "Reconnecting to chat…", "Retry"],
+  ["zh", "正在重新连接聊天…", "重试"],
+] as const)("shows the reconnect banner in %s while offline", (locale, notice, retry) => {
+  lang = locale;
+  try {
+    for (const connectionState of ["closed", "connecting"] as const) {
+      const html = renderChat({ connectionState });
+      const banner = html.match(/<div class="chat-connection-banner" role="status">([^]*?)<\/div>/)?.[1];
+      expect(banner).toContain(notice);
+      const button = banner?.match(/<button type="button"[^>]*>[^]*?<\/button>/)?.[0];
+      expect(button).toContain(`>${retry}</button>`);
+      expect(button?.includes(" disabled")).toBe(connectionState === "connecting");
+      expect(html).toMatch(/<textarea\b[^>]*\bdisabled\b/);
+    }
+    expect(renderChat()).not.toContain("chat-connection-banner");
+  } finally {
+    lang = "en";
+  }
 });

@@ -175,6 +175,7 @@ export interface UseNpcSocketResult {
    * signal is "last confirmed action", not "current state".
    */
   ttsSuspended: boolean | null;
+  retryConnection: () => void;
   send: (msg: ClientMessage) => void;
 }
 
@@ -303,6 +304,8 @@ export function useNpcSocket(): UseNpcSocketResult {
   const pushSpeakingLevel = useCallback((level: number) => {
     speakingLevelRef.current = { level, seq: speakingLevelRef.current.seq + 1 };
   }, []);
+
+  const retryConnection = useCallback(() => socketRef.current?.retryNow(), []);
 
   const send = useCallback((msg: ClientMessage) => {
     socketRef.current?.send(msg);
@@ -690,6 +693,7 @@ export function useNpcSocket(): UseNpcSocketResult {
     people,
     peopleVersion,
     ttsSuspended,
+    retryConnection,
     send,
   };
 }

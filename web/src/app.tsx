@@ -137,6 +137,7 @@ export function App() {
             errors={npc.errors}
             pending={npc.pending}
             connectionState={npc.connectionState}
+            onRetryConnection={npc.retryConnection}
             version={npc.version}
             character={npc.character}
             avatar={npc.avatar}

@@ -45,7 +45,7 @@ export class NpcSocket {
   /** Skip whatever backoff is pending and reconnect right away. Bound so it
    *  can be used directly as an event listener. Cheap to call when already
    *  connected or connecting — it's a no-op then. */
-  private retryNow = (): void => {
+  retryNow = (): void => {
     if (this.closed || this.ws) return;
     if (this.reconnectTimer !== undefined) {
       window.clearTimeout(this.reconnectTimer);

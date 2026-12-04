@@ -822,6 +822,7 @@ export interface ChatViewProps {
   errors: ErrorEntry[];
   pending: boolean;
   connectionState: ConnectionState;
+  onRetryConnection: () => void;
   version: string | null;
   character: CharacterRef | null;
   /** The VRM to display, or null. Independent of `character` — the avatar
@@ -870,6 +871,7 @@ export function ChatView({
   errors,
   pending,
   connectionState,
+  onRetryConnection,
   version,
   character,
   avatar: avatarModel,
@@ -1202,6 +1204,19 @@ export function ChatView({
               {t("chat.interrupt")}
             </button>
           </div>
+          {!connected && (
+            <div class="chat-connection-banner" role="status">
+              <span>{t("chat.connection.reconnecting")}</span>
+              <button
+                type="button"
+                class="btn btn-ghost btn-small"
+                onClick={onRetryConnection}
+                disabled={connectionState === "connecting"}
+              >
+                {t("chat.connection.retry")}
+              </button>
+            </div>
+          )}
           {avatarFile === null && (
             <p class="chat-layout-hint" id={unavailableHintId}>
               {t("chat.layout.unavailable")} {t("chat.layout.setup")}{" "}

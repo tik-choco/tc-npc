@@ -57,6 +57,8 @@ const ja = {
 
   // --- チャット ---
   "chat.interrupt": "割り込み",
+  "chat.connection.reconnecting": "チャットに再接続しています…",
+  "chat.connection.retry": "再試行",
   "chat.empty.title": "まだ会話がありません",
   "chat.empty.desc": "下のボックスからメッセージを送るとここに表示されます。",
   "chat.starter.introduce": "自己紹介してくれますか？",
@@ -778,6 +780,8 @@ const en: Record<MessageKey, string> = {
   "save.error": "Save failed",
 
   "chat.interrupt": "Interrupt",
+  "chat.connection.reconnecting": "Reconnecting to chat…",
+  "chat.connection.retry": "Retry",
   "chat.empty.title": "No messages yet",
   "chat.empty.desc": "Send a message from the box below and it will show up here.",
   "chat.starter.introduce": "Could you introduce yourself?",
@@ -1480,6 +1484,8 @@ const zh: Record<MessageKey, string> = {
   "save.error": "保存失败",
 
   "chat.interrupt": "打断",
+  "chat.connection.reconnecting": "正在重新连接聊天…",
+  "chat.connection.retry": "重试",
   "chat.empty.title": "还没有对话",
   "chat.empty.desc": "从下方输入框发送消息后会显示在这里。",
   "chat.starter.introduce": "你能介绍一下自己吗？",

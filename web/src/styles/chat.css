@@ -93,6 +93,20 @@
   margin-left: auto;
 }
 
+.chat-connection-banner {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  border-radius: var(--radius-s);
+}
+
 .chat-layout-hint {
   flex-basis: 100%;
   margin: 0;
