@@ -103,6 +103,10 @@ binary on every Rust source change without spawning a new tab each time.
 
 ### Bring a character from tc-town
 
+To try character import without opening tc-town, download the
+[sample character JSON](docs/examples/sample-character.json) and start at step 2.
+**Mira the Mapmaker** will appear in the character list.
+
 1. Save the character export from tc-town as a `.json` file. The export has
    `"app": "tc-town"`, `"version": 1`, `"kind": "character"`, and a `characters` list.
 2. In the local tc-npc Web UI, open **Characters**. Click **Choose file** and

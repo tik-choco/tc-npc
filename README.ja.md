@@ -94,6 +94,9 @@ cargo build --release --features desktop
 
 ### tc-town からキャラクターを取り込む
 
+tc-town を開かずにインポートを試すには、[サンプルキャラクターの JSON](docs/examples/sample-character.json)を
+ダウンロードし、手順 2 から進めます。キャラクター一覧に **Mira the Mapmaker** が表示されます。
+
 1. tc-town のキャラクターエクスポートを `.json` ファイルとして保存します。
    ファイルには `"app": "tc-town"`、`"version": 1`、`"kind": "character"`、`characters` の一覧が含まれます。
 2. ローカルの tc-npc の Web UI で **キャラ** を開きます。**ファイルを選択** を押して

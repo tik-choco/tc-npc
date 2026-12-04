@@ -426,6 +426,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn imports_quick_start_sample() {
+        let json = include_str!("../../../docs/examples/sample-character.json");
+        let characters = import_tc_town_export(json).unwrap();
+        assert_eq!(characters.len(), 1);
+        assert_eq!(characters[0].sheet.name, "Mira the Mapmaker");
+        assert_eq!(
+            characters[0].sheet.persona,
+            "Mira draws maps for a small coastal town. She is curious, patient, and gives directions using landmarks."
+        );
+        assert!(characters[0].avatar.is_none());
+    }
+
+    #[test]
     fn imports_minimal_export() {
         let json = r#"{
             "app": "tc-town",

@@ -1,0 +1,14 @@
+{
+  "app": "tc-town",
+  "version": 1,
+  "kind": "character",
+  "characters": [
+    {
+      "id": "sample-mira-the-mapmaker",
+      "sheet": {
+        "name": "Mira the Mapmaker",
+        "persona": "Mira draws maps for a small coastal town. She is curious, patient, and gives directions using landmarks."
+      }
+    }
+  ]
+}
