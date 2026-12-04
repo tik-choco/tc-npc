@@ -107,7 +107,8 @@
   border-radius: var(--radius-s);
 }
 
-.chat-layout-hint {
+.chat-layout-hint,
+.chat-voice-hint {
   flex-basis: 100%;
   margin: 0;
   color: var(--text-muted);
@@ -1027,7 +1028,8 @@
     min-height: 44px;
   }
 
-  .chat-layout-hint {
+  .chat-layout-hint,
+  .chat-voice-hint {
     text-align: start;
   }
 }

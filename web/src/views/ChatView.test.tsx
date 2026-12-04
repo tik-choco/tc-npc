@@ -82,6 +82,33 @@ it.each([
   }
 });
 
+it.each([
+  ["ja", "音声モジュールが無効です", "設定で有効にする"],
+  ["en", "Speech module is off", "Enable in Settings"],
+  ["zh", "语音模块已关闭", "前往设置启用"],
+] as const)("explains the disabled voice toggle in %s and links to module settings", (locale, reason, action) => {
+  lang = locale;
+  try {
+    const voiceButton = (html: string) => html.match(/<button\b[^>]*class="chat-voice"[^>]*>/)?.[0];
+    const html = renderChat({ modules: { speech: false } });
+    const button = voiceButton(html);
+    expect(button).toMatch(/\sdisabled(?:\s|>)/);
+    const hint = html.match(/<p class="chat-voice-hint" id="([^"]+)">([^]*?)<\/p>/);
+    expect(hint?.[1]).toBeTruthy();
+    expect(button).toContain(`aria-describedby="${hint?.[1]}"`);
+    expect(hint?.[2]).toContain(reason);
+    expect(hint?.[2]).toContain(`<a href="#/settings/modules">${action}</a>`);
+
+    const enabled = renderChat({ modules: { speech: true } });
+    expect(voiceButton(enabled)).toBeDefined();
+    expect(voiceButton(enabled)).not.toMatch(/\sdisabled(?:\s|>)/);
+    expect(voiceButton(enabled)).not.toContain("aria-describedby");
+    expect(enabled).not.toContain("chat-voice-hint");
+  } finally {
+    lang = "en";
+  }
+});
+
 it("includes translated replies in the polite transcript log", () => {
   const text = "Good morning";
   const ts = 1_800_000_000_000;

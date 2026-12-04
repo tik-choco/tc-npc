@@ -690,6 +690,7 @@ function VoiceToggle({
   active,
   volume,
   available,
+  disabledHintId,
   connected,
   onStart,
   onStop,
@@ -698,6 +699,7 @@ function VoiceToggle({
   active: boolean;
   volume: number;
   available: boolean;
+  disabledHintId?: string;
   connected: boolean;
   onStart: () => void;
   onStop: () => void;
@@ -711,6 +713,7 @@ function VoiceToggle({
       class={`chat-voice${active ? " chat-voice--on" : ""}`}
       style={`--voice-level:${active ? level : 0}`}
       disabled={disabled}
+      aria-describedby={disabledHintId}
       title={available ? t("chat.voice.hint") : t("chat.voice.disabled")}
       onClick={() => (active ? onStop() : onStart())}
     >
@@ -1038,6 +1041,8 @@ export function ChatView({
   const avatarFile = avatarModel?.kind === "vrm" ? avatarModel.file : null;
   const avatarLayout = layout === "avatar" && avatarFile !== null;
   const unavailableHintId = useId();
+  const voiceHintId = useId();
+  const speechOff = modules.speech === false;
   // Advances the hysteresis-aware emotion decision (lib/vrm-emotion.ts's
   // decideEmotion) once per new affect frame, not per render. Unlike the old
   // one-shot emotionFromAffect this isn't a pure memo of `affect` alone —
@@ -1191,6 +1196,7 @@ export function ChatView({
               active={voiceActive}
               volume={volume}
               available={Boolean(modules.speech)}
+              disabledHintId={speechOff ? voiceHintId : undefined}
               connected={connected}
               onStart={onVoiceStart}
               onStop={onVoiceStop}
@@ -1223,6 +1229,12 @@ export function ChatView({
             <p class="chat-layout-hint" id={unavailableHintId}>
               {t("chat.layout.unavailable")}{" "}
               <a href="#/characters">{t("chat.layout.setup")}</a>
+            </p>
+          )}
+          {speechOff && (
+            <p class="chat-voice-hint" id={voiceHintId}>
+              {t("chat.voice.disabled")}{" "}
+              <a href="#/settings/modules">{t("status.modules.enable")}</a>
             </p>
           )}
         </div>
