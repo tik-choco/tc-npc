@@ -44,10 +44,15 @@ import {
 } from "../lib/api";
 import { Live2dBundleError, modelNameFromFileName, planLive2dBundle } from "../lib/live2d-bundle";
 import { readZip } from "../lib/zip";
+import {
+  SUPPORTED_TC_TOWN_EXPORT_VERSION,
+  checkTcTownExport,
+  type TcTownExportProblem,
+} from "../lib/tc-town-export";
 import type { CharacterSummary, VrmModel } from "../lib/types";
 import { Toast, type ToastState } from "../components/Toast";
 import { useI18n } from "../hooks/useI18n";
-import type { Translate } from "../lib/i18n";
+import type { Lang, Translate } from "../lib/i18n";
 // Dependency-free (no three.js) — safe to import statically, unlike
 // vrm/thumbnail.ts itself, which is reached only through a dynamic
 // import() below (see that effect for why).
@@ -954,6 +959,47 @@ function VrmLibrary({
   );
 }
 
+/**
+ * Where the quickstart's "bring a character from tc-town" steps live, in the
+ * README matching the UI language. Shown next to an import failure so the
+ * fix is one click away.
+ */
+const TC_TOWN_HANDOFF_URLS: Record<"ja" | "en" | "zh", string> = {
+  ja: "https://github.com/tik-choco/tc-npc/blob/main/README.ja.md#tc-town-からキャラクターを取り込む",
+  en: "https://github.com/tik-choco/tc-npc#bring-a-character-from-tc-town",
+  zh: "https://github.com/tik-choco/tc-npc/blob/main/README.zh.md#从-tc-town-导入角色",
+};
+
+export function tcTownHandoffUrl(lang: Lang): string {
+  return lang === "ja" || lang === "en" ? TC_TOWN_HANDOFF_URLS[lang] : TC_TOWN_HANDOFF_URLS.zh;
+}
+
+/**
+ * Inline explanation of why a dropped file was refused before it reached the
+ * server. It stays on screen (unlike a toast) until the next import attempt,
+ * since the user needs to read it while going back to tc-town.
+ */
+export function ImportProblemAlert({ problem }: { problem: TcTownExportProblem }) {
+  const { t, lang } = useI18n();
+  const message =
+    problem.reason === "notJson"
+      ? t("characters.importError.notJson")
+      : problem.reason === "wrongShape"
+        ? t("characters.importError.wrongShape")
+        : t("characters.importError.unsupportedVersion", {
+            version: problem.version,
+            supported: SUPPORTED_TC_TOWN_EXPORT_VERSION,
+          });
+  return (
+    <div class="characters-error characters-import-error" role="alert">
+      <span>{message}</span>{" "}
+      <a href={tcTownHandoffUrl(lang)} target="_blank" rel="noreferrer">
+        {t("characters.importError.help")}
+      </a>
+    </div>
+  );
+}
+
 export function CharactersView({
   initialCharacters = null,
 }: { initialCharacters?: CharacterSummary[] | null } = {}) {
@@ -962,6 +1008,7 @@ export function CharactersView({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const [importProblem, setImportProblem] = useState<TcTownExportProblem | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   // Which character the VRM library assigns to. Defaults to whichever is
@@ -1008,10 +1055,14 @@ export function CharactersView({
 
   async function handleImportFile(file: File) {
     setImporting(true);
+    setImportProblem(null);
     try {
-      const text = await file.text();
-      const data = JSON.parse(text);
-      await importCharacter(data);
+      const checked = checkTcTownExport(await file.text());
+      if (!checked.ok) {
+        setImportProblem(checked);
+        return;
+      }
+      await importCharacter(checked.data);
       reload();
       setToast({ kind: "success", message: t("characters.toast.imported", { name: file.name }) });
     } catch (err) {
@@ -1063,6 +1114,8 @@ export function CharactersView({
           }}
         />
       </section>
+
+      {importProblem && <ImportProblemAlert problem={importProblem} />}
 
       <section class="characters-list-section">
         <h2 class="characters-list-title">

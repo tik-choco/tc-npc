@@ -154,6 +154,13 @@ const ja = {
   "characters.activate": "有効化",
   "characters.toast.activated": "キャラクターを有効化しました",
   "characters.toast.imported": "「{name}」をインポートしました",
+  "characters.importError.notJson":
+    "このファイルは JSON として読み込めませんでした。tc-town からエクスポートした .json ファイルを選んでください(ダウンロードが途中で切れた場合はもう一度エクスポートしてください)。",
+  "characters.importError.wrongShape":
+    "このファイルは tc-town のキャラクターエクスポートではありません。\"app\": \"tc-town\"、\"kind\": \"character\" と、各項目に sheet(ペルソナ)を持つ characters の一覧が必要です。",
+  "characters.importError.unsupportedVersion":
+    "このエクスポートはバージョン {version} ですが、この tc-npc が読めるのはバージョン {supported} です。tc-npc を更新するか、tc-town から再度エクスポートしてください。",
+  "characters.importError.help": "有効なエクスポートの作り方",
 
   // --- キャラ tab: VRM model folder ---
   "vrm.title": "VRMモデル",
@@ -875,6 +882,13 @@ const en: Record<MessageKey, string> = {
   "characters.activate": "Activate",
   "characters.toast.activated": "Character activated",
   "characters.toast.imported": "Imported “{name}”",
+  "characters.importError.notJson":
+    "This file could not be read as JSON. Choose the .json file exported from tc-town (if the download was cut short, export it again).",
+  "characters.importError.wrongShape":
+    "This file is not a tc-town character export. It needs \"app\": \"tc-town\", \"kind\": \"character\", and a characters list where each entry has a sheet (the persona).",
+  "characters.importError.unsupportedVersion":
+    "This export is version {version}, but this tc-npc reads version {supported}. Update tc-npc, or export the character from tc-town again.",
+  "characters.importError.help": "How to make a valid export",
 
   "vrm.title": "VRM models",
   "vrm.desc":
@@ -1578,6 +1592,13 @@ const zh: Record<MessageKey, string> = {
   "characters.activate": "启用",
   "characters.toast.activated": "已启用该角色",
   "characters.toast.imported": "已导入「{name}」",
+  "characters.importError.notJson":
+    "无法将此文件解析为 JSON。请选择从 tc-town 导出的 .json 文件（如果下载不完整，请重新导出）。",
+  "characters.importError.wrongShape":
+    "此文件不是 tc-town 角色导出文件。需要包含 \"app\": \"tc-town\"、\"kind\": \"character\"，以及每项都带有 sheet（角色设定）的 characters 列表。",
+  "characters.importError.unsupportedVersion":
+    "此导出文件的版本为 {version}，而当前 tc-npc 只能读取版本 {supported}。请更新 tc-npc，或在 tc-town 中重新导出角色。",
+  "characters.importError.help": "如何生成有效的导出文件",
 
   "vrm.title": "VRM 模型",
   "vrm.desc": "列出服务器模型文件夹中的 .vrm 文件。直接放入文件夹的文件同样可用。",
