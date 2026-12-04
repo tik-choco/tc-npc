@@ -13,33 +13,50 @@ const props = {
   modules: {},
 } satisfies Omit<StatusPanelProps, "affect">;
 
+const affect = {
+  ts: 0,
+  familiarity: 0.5,
+  closing: false,
+  inviteCaution: false,
+  partner: "Alex",
+  partnerKnown: false,
+  partnerSwitched: false,
+  partnerAway: false,
+  drives: [{ key: "dopamine", level: 0.6, base: 0.3 }],
+} satisfies NonNullable<StatusPanelProps["affect"]>;
+
 it.each([
-  ["ja", "話しかけると、最初の返事のあとに相手への親しみや気分がここに表示されます。"],
-  ["en", "Start a conversation to see how familiar the character feels with you and what mood they’re in after their first reply."],
-  ["zh", "和角色聊聊天，收到第一条回复后，这里会显示角色对你的熟悉程度和当时的心情。"],
-] as const)("shows the %s empty state only before the first reading", (lang, message) => {
+  [
+    "ja",
+    "話しかけると、最初の返事のあとに相手への親しみや気分がここに表示されます。",
+    "キャラクターが会話相手にどれだけ慣れているかを示します。",
+    "普段の状態から大きく変化し、いまの返事に影響している気分の要素です。",
+  ],
+  [
+    "en",
+    "Start a conversation to see how familiar the character feels with you and what mood they’re in after their first reply.",
+    "How familiar the character feels with their conversation partner.",
+    "Mood changes that are large enough to shape the reply appear here.",
+  ],
+  [
+    "zh",
+    "和角色聊聊天，收到第一条回复后，这里会显示角色对你的熟悉程度和当时的心情。",
+    "表示角色对当前聊天对象的熟悉程度。",
+    "这里显示与平时相比变化较大、正在影响回复的情绪因素。",
+  ],
+] as const)("shows the guidance and populated readings in %s", (lang, message, familiarity, mood) => {
   setLang(lang);
-  expect(renderToString(<StatusPanel {...props} affect={null} />)).toContain(message);
+  const empty = renderToString(<StatusPanel {...props} affect={null} />);
+  expect(empty).toContain(message);
+  expect(empty).not.toContain(familiarity);
+  expect(empty).not.toContain(mood);
 
-  const html = renderToString(
-    <StatusPanel
-      {...props}
-      affect={{
-        ts: 0,
-        familiarity: 0.5,
-        closing: false,
-        inviteCaution: false,
-        partner: null,
-        partnerKnown: false,
-        partnerSwitched: false,
-        partnerAway: false,
-        drives: [],
-      }}
-    />,
-  );
-
+  const html = renderToString(<StatusPanel {...props} affect={affect} />);
   expect(html).not.toContain(message);
+  expect(html).toContain(familiarity);
+  expect(html).toContain(mood);
   expect(html).toContain("50%");
+  expect(html).toContain("+30%");
 });
 
 it.each([

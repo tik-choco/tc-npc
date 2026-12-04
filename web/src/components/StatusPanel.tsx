@@ -124,6 +124,7 @@ function MiniFamiliarity({ value, t }: { value: number; t: Translate }) {
           />
         </div>
       </div>
+      <p class="status-affect-hint">{t("status.affect.familiarity.description")}</p>
     </div>
   );
 }
@@ -233,6 +234,7 @@ export function AffectCard({
 
           <div class="status-affect-drives">
             <h3 class="status-affect-drives-title">{t("status.affect.drives.title")}</h3>
+            <p class="status-affect-hint">{t("status.affect.drives.description")}</p>
             {top.length === 0 ? (
               <p class="status-affect-empty">{t("status.affect.drives.baseline")}</p>
             ) : (

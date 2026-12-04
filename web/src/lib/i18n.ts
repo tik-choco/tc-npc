@@ -150,7 +150,9 @@ const ja = {
   "status.modules.enable": "設定で有効にする",
   "status.affect.title": "内心",
   "status.affect.empty": "話しかけると、最初の返事のあとに相手への親しみや気分がここに表示されます。",
+  "status.affect.familiarity.description": "キャラクターが会話相手にどれだけ慣れているかを示します。",
   "status.affect.drives.title": "いま効いている要素",
+  "status.affect.drives.description": "普段の状態から大きく変化し、いまの返事に影響している気分の要素です。",
   "status.affect.drives.baseline": "いずれも基準値付近です",
   "status.affect.hint": "詳細は「感情」タブで確認できます。",
 
@@ -889,7 +891,9 @@ const en: Record<MessageKey, string> = {
   "status.modules.enable": "Enable in Settings",
   "status.affect.title": "Inner state",
   "status.affect.empty": "Start a conversation to see how familiar the character feels with you and what mood they’re in after their first reply.",
+  "status.affect.familiarity.description": "How familiar the character feels with their conversation partner.",
   "status.affect.drives.title": "Shaping the reply",
+  "status.affect.drives.description": "Mood changes that are large enough to shape the reply appear here.",
   "status.affect.drives.baseline": "All drives near baseline",
   "status.affect.hint": "See the 感情 tab for the full model.",
 
@@ -1609,7 +1613,9 @@ const zh: Record<MessageKey, string> = {
   "status.modules.enable": "前往设置启用",
   "status.affect.title": "内心",
   "status.affect.empty": "和角色聊聊天，收到第一条回复后，这里会显示角色对你的熟悉程度和当时的心情。",
+  "status.affect.familiarity.description": "表示角色对当前聊天对象的熟悉程度。",
   "status.affect.drives.title": "当前影响回复的因素",
+  "status.affect.drives.description": "这里显示与平时相比变化较大、正在影响回复的情绪因素。",
   "status.affect.drives.baseline": "各项均接近基准值",
   "status.affect.hint": "详情请查看「感情」标签页。",
 
