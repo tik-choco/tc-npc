@@ -97,6 +97,7 @@ import { isTaskConfigured } from "../lib/task-connection";
 import { chatBlockedBySetup, chatModelIssue, deriveChatSetup, needsChatSetup, type ChatSetup } from "../lib/chat-setup";
 import { AvatarStatusBadge, deriveAvatarStatus } from "./AvatarView";
 import "../styles/components.css";
+import { ConversationPreview } from "./ConversationPreview";
 import "../styles/chat.css";
 import "../styles/avatar.css";
 
@@ -901,6 +902,7 @@ export function ChatView({
   onVoiceStop,
 }: ChatViewProps) {
   const { lang, t } = useI18n();
+  const [preview, setPreview] = useState(false);
   const [draft, setDraft] = useState("");
   // Who the operator is speaking *as*. Sent along as the turn's `speaker`,
   // which is what npc-talk keys the per-partner affect state on — leave it
@@ -1132,6 +1134,8 @@ export function ChatView({
             ? t("chat.placeholder.voice")
             : t("chat.placeholder");
 
+  if (preview) return <ConversationPreview onExit={() => setPreview(false)} />;
+
   return (
     <div class={`chat-view${avatarLayout ? " chat-view--avatar" : ""}`}>
       <div class="chat-main">
@@ -1170,6 +1174,11 @@ export function ChatView({
             </div>
           </div>
           <div class="chat-toolbar-actions">
+            {!setup?.ai && (
+              <button type="button" class="btn btn-ghost btn-small" onClick={() => setPreview(true)}>
+                {t("chat.preview.open")}
+              </button>
+            )}
             <LayoutToggle
               layout={layout}
               available={avatarFile !== null}

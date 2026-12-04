@@ -177,7 +177,15 @@ function MiniDrive({
   );
 }
 
-function AffectCard({ affect, t }: { affect: AffectSnapshot | null; t: Translate }) {
+export function AffectCard({
+  affect,
+  t,
+  preview = false,
+}: {
+  affect: AffectSnapshot | null;
+  t: Translate;
+  preview?: boolean;
+}) {
   // Only the drives the engine actually folds into the prompt. When nothing
   // clears the threshold that is a meaningful reading in itself ("sitting at
   // baseline"), not an empty state, so it gets its own line rather than the
@@ -188,20 +196,22 @@ function AffectCard({ affect, t }: { affect: AffectSnapshot | null; t: Translate
     <section class="status-card">
       <div class="status-card-title">
         <Brain size={16} aria-hidden="true" />
-        <span>{t("status.affect.title")}</span>
+        <span>{t(preview ? "chat.preview.status" : "status.affect.title")}</span>
       </div>
 
       {affect === null ? (
         <p class="status-affect-empty">{t("status.affect.empty")}</p>
       ) : (
         <>
-          <PartnerRow
-            partner={affect.partner}
-            known={affect.partnerKnown}
-            switched={affect.partnerSwitched}
-            away={affect.partnerAway}
-            t={t}
-          />
+          {!preview && (
+            <PartnerRow
+              partner={affect.partner}
+              known={affect.partnerKnown}
+              switched={affect.partnerSwitched}
+              away={affect.partnerAway}
+              t={t}
+            />
+          )}
           <MiniFamiliarity value={affect.familiarity} t={t} />
 
           {(affect.closing || affect.inviteCaution) && (
@@ -241,7 +251,7 @@ function AffectCard({ affect, t }: { affect: AffectSnapshot | null; t: Translate
             )}
           </div>
 
-          <p class="status-affect-hint">{t("status.affect.hint")}</p>
+          {!preview && <p class="status-affect-hint">{t("status.affect.hint")}</p>}
         </>
       )}
     </section>
