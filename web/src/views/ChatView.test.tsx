@@ -5,7 +5,7 @@ import { translate, type Lang, type MessageKey } from "../lib/i18n";
 import { settingsTabFromHash } from "../lib/router";
 import { NpcSocket } from "../lib/ws";
 import { IDLE_SPEAKING_LEVEL } from "../vrm/level";
-import { ChatView, type ChatViewProps } from "./ChatView";
+import { ChatRecoveryNotice, ChatView, type ChatViewProps } from "./ChatView";
 
 let lang: Lang = "en";
 
@@ -251,6 +251,39 @@ it.each([
     const disconnected = renderChat({ errors, hasProviderError: true, connectionState: "closed" });
     expect(disconnected).toContain("chat-connection-banner");
     expect(disconnected).not.toContain(advice);
+  } finally {
+    lang = "en";
+  }
+});
+
+it.each([
+  ["ja", "AI接続を開く", "タスク設定を開く"],
+  ["en", "Open AI connection", "Open task settings"],
+  ["zh", "打开 AI 连接", "打开任务设置"],
+] as const)("keeps one recovery action per problem in %s", (locale, connectionAction, tasksAction) => {
+  lang = locale;
+  try {
+    const noticesIn = (html: string) => html.match(/<div class="chat-composer-notice" role="status">[^]*?<\/div>/g) ?? [];
+    const recoveryLink = (notice: string) => notice.match(/<a [^>]*href="([^"]+)">([^<]+)<\/a>/);
+
+    const disabled = noticesIn(renderToString(<ChatRecoveryNotice modelIssue="disabled" providerError />));
+    expect(disabled).toHaveLength(1);
+    expect(disabled[0]).toContain(translate(locale, "chat.model.disabled"));
+    expect(disabled[0]).not.toContain(translate(locale, "chat.model.providerError"));
+    expect(recoveryLink(disabled[0])?.slice(1)).toEqual(["#/settings/connection", connectionAction]);
+
+    const unlisted = noticesIn(renderToString(<ChatRecoveryNotice modelIssue="unlisted" providerError />));
+    expect(unlisted).toHaveLength(1);
+    expect(unlisted[0]).toContain(translate(locale, "chat.model.unlisted"));
+    expect(unlisted[0]).not.toContain(translate(locale, "chat.model.providerError"));
+    expect(recoveryLink(unlisted[0])?.slice(1)).toEqual(["#/settings/connection/tasks", tasksAction]);
+
+    const providerOnly = noticesIn(renderToString(<ChatRecoveryNotice providerError />));
+    expect(providerOnly).toHaveLength(1);
+    expect(providerOnly[0]).toContain(translate(locale, "chat.model.providerError"));
+    expect(recoveryLink(providerOnly[0])?.slice(1)).toEqual(["#/settings/connection", connectionAction]);
+
+    expect(renderToString(<ChatRecoveryNotice providerError={false} />)).toBe("");
   } finally {
     lang = "en";
   }

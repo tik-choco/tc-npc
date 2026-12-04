@@ -822,6 +822,42 @@ function SetupPanel({ setup, showAi, t }: { setup: ChatSetup; showAi: boolean; t
   );
 }
 
+/** Where a model problem's recovery link goes: the Tasks tab when the selected
+ *  model is missing from the saved list, otherwise the connection itself. */
+function aiSetupHrefFor(modelIssue: "disabled" | "unlisted" | undefined): string {
+  return modelIssue === "unlisted" ? "#/settings/connection/tasks" : "#/settings/connection";
+}
+
+/** The one recovery notice under the composer. A model problem Chat can name
+ *  (see chatModelIssue) takes the slot; the generic provider error only shows
+ *  when nothing more specific is known. Showing both would give two recovery
+ *  actions for one problem. */
+export function ChatRecoveryNotice({ modelIssue, providerError }: {
+  modelIssue?: "disabled" | "unlisted";
+  providerError: boolean;
+}) {
+  const { t } = useI18n();
+  if (modelIssue) {
+    return (
+      <div class="chat-composer-notice" role="status">
+        <span>{t(`chat.model.${modelIssue}`)}</span>
+        <a class="btn btn-ghost btn-small" href={aiSetupHrefFor(modelIssue)}>
+          {t(modelIssue === "unlisted" ? "chat.model.tasks" : "chat.setup.ai.action")}
+        </a>
+      </div>
+    );
+  }
+  if (!providerError) return null;
+  return (
+    <div class="chat-composer-notice" role="status">
+      <span>{t("chat.model.providerError")}</span>
+      <a class="btn btn-ghost btn-small" href="#/settings/connection">
+        {t("chat.setup.ai.action")}
+      </a>
+    </div>
+  );
+}
+
 export interface ChatViewProps {
   entries: TimelineEntry[];
   errors: ErrorEntry[];
@@ -962,7 +998,7 @@ export function ChatView({
   }, []);
   const setup = deriveChatSetup({ config, character, characterCount });
   const modelIssue = chatModelIssue(config);
-  const aiSetupHref = modelIssue === "unlisted" ? "#/settings/connection/tasks" : "#/settings/connection";
+  const aiSetupHref = aiSetupHrefFor(modelIssue);
   const showSetup = needsChatSetup(setup) && (!modelIssue || !setup?.character);
   const sendBlocked = chatBlockedBySetup(setup);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
@@ -1383,23 +1419,7 @@ export function ChatView({
               <SendHorizontal size={16} />
             </button>
           </div>
-          {modelIssue && (
-            <div class="chat-composer-notice" role="status">
-              <span>{t(`chat.model.${modelIssue}`)}</span>
-              <a class="btn btn-ghost btn-small"
-                href={aiSetupHref}>
-                {t(modelIssue === "disabled" ? "chat.setup.ai.action" : "chat.model.tasks")}
-              </a>
-            </div>
-          )}
-          {connected && hasProviderError && (
-            <div class="chat-composer-notice" role="status">
-              <span>{t("chat.model.providerError")}</span>
-              <a class="btn btn-ghost btn-small" href="#/settings/connection">
-                {t("chat.setup.ai.action")}
-              </a>
-            </div>
-          )}
+          <ChatRecoveryNotice modelIssue={modelIssue} providerError={connected && hasProviderError} />
           {fileError && (
             <div class="chat-composer-file-error" role="alert">
               {fileError}
