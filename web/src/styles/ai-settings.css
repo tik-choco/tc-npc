@@ -74,6 +74,7 @@
 .ai-picker-sources small, .ai-picker-models small { color: var(--text-muted); font-size: 11px; }
 .ai-picker-models button > span { overflow-wrap: anywhere; }.ai-picker-models small { display: block; }
 .ai-picker-sources button[aria-selected=true], .ai-picker-models button[aria-selected=true], .ai-picker-models button:hover, .ai-picker-sources button:hover { background: var(--primary-soft); }
+.ai-picker-models button.ai-active { outline: 2px solid var(--primary); outline-offset: -2px; }
 .ai-model-group { color: var(--text-muted); font-size: 12px; padding: 6px 9px; background: var(--surface-2); border-radius: 5px; }.ai-model-group small { margin-left: 4px; }
 .ai-dim, .ai-cached { opacity: .65; }
 .ai-effort-menu { display: grid; padding: 8px; gap: 4px; }.ai-effort-menu button { display: flex; gap: 12px; align-items: center; padding: 9px; border: 0; background: none; color: var(--text); text-align: left; border-radius: 6px; }.ai-effort-menu button[aria-selected=true], .ai-effort-menu button:hover { background: var(--primary-soft); }
