@@ -18,27 +18,50 @@ export function CommitField({ label, value, commit, password = false }: {
 }) {
   const { lang } = useI18n(), t = aiTranslate(lang);
   const errorId = useId();
-  const [draft, setDraft] = useState(value), [error, setError] = useState(""), [saved, setSaved] = useState(false);
+  const [edit, setEdit] = useState<{ text: string; base: string } | null>(null);
+  const [error, setError] = useState(""), [saved, setSaved] = useState(false);
   const saveButton = useRef<HTMLButtonElement>(null);
   const cancelled = useRef(false);
-  useEffect(() => setDraft(value), [value]);
+  const activeEdit = edit && edit.text !== value && !(saved && edit.base !== value) ? edit : null;
+  const draft = activeEdit?.text ?? value;
+  const conflict = !!activeEdit && activeEdit.base !== value;
+  const conflictId = `${errorId}-conflict`;
+
+  useEffect(() => {
+    if (edit && !activeEdit) {
+      setEdit(null);
+      setError("");
+    }
+  }, [edit, activeEdit]);
+
+  function loadLatest() {
+    setEdit(null);
+    setError("");
+    setSaved(false);
+  }
 
   function save(next: string) {
     if (next === value || saved) return;
     const result = commit(next);
     setError(result || "");
+    if (!result) setEdit({ text: next, base: value });
     setSaved(!result);
   }
 
   return <div class="ai-commit-field"><label htmlFor={`${errorId}-input`}>{label}</label>
     <input id={`${errorId}-input`} type={password ? "password" : "text"}
-      autoComplete="off" value={draft} aria-invalid={!!error} aria-describedby={error ? errorId : undefined}
-      onInput={event => { setDraft(event.currentTarget.value); setError(""); setSaved(false); }}
+      autoComplete="off" value={draft} aria-invalid={!!error} aria-describedby={[conflict && conflictId, error && errorId].filter(Boolean).join(" ") || undefined}
+      onInput={event => {
+        const text = event.currentTarget.value;
+        setEdit(text === value ? null : { text, base: activeEdit && !saved ? activeEdit.base : value });
+        setError("");
+        setSaved(false);
+      }}
       onBlur={event => {
         if (cancelled.current) { cancelled.current = false; return; }
-        if (!saveButton.current || event.relatedTarget !== saveButton.current) save(event.currentTarget.value);
+        if (!conflict && (!saveButton.current || event.relatedTarget !== saveButton.current)) save(event.currentTarget.value);
       }}
-      onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { event.stopPropagation(); cancelled.current = true; setDraft(value); setError(""); event.currentTarget.blur(); } }} />
+      onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { event.stopPropagation(); cancelled.current = true; loadLatest(); event.currentTarget.blur(); } }} />
     {draft !== value && !saved && <button ref={saveButton} type="button" class="btn btn-primary btn-small"
       onPointerDown={event => {
         // Route blur to Save even in browsers that don't focus a clicked button.
@@ -46,8 +69,10 @@ export function CommitField({ label, value, commit, password = false }: {
         event.preventDefault();
         event.currentTarget.focus();
       }}
-      onClick={event => { event.currentTarget.focus(); save(draft); }}>{t("fieldSave")}</button>}
+      onClick={event => { event.currentTarget.focus(); save(draft); }}>{t(conflict ? "fieldSaveDraft" : "fieldSave")}</button>}
     {error ? <small id={errorId} role="alert" class="ai-warning">{error}</small> : saved && <small role="status" class="ai-field-saved">{t("field-saved")}</small>}
+    {conflict && <small id={conflictId} role="status" class="ai-warning">{t("fieldConflict")}</small>}
+    {conflict && <button type="button" class="btn btn-small" onClick={loadLatest}>{t("fieldLoadLatest")}</button>}
   </div>;
 }
 export function AiSwitch({ checked, label, change }: { checked: boolean; label: string; change(): void }) {

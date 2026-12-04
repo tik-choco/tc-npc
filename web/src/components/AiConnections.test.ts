@@ -1,5 +1,5 @@
 import type { VNode } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { expect, it, vi } from "vitest";
 import type { Lang } from "../lib/i18n";
 import { CommitField } from "./AiConnections";
@@ -13,8 +13,8 @@ vi.mock("preact/hooks", async importOriginal => {
 
 function setup(commit: (value: string) => string | void, lang: Lang = "en") {
   locale.lang = lang;
-  const value = "original";
-  let draft = value;
+  let value = "original";
+  let edit: { text: string; base: string } | null = null;
   let error = "";
   let saved = false;
   const button = { focus: vi.fn() };
@@ -22,19 +22,26 @@ function setup(commit: (value: string) => string | void, lang: Lang = "en") {
   const cancelled = { current: false };
 
   function renderField() {
+    let effect: (() => void) | undefined;
+    vi.mocked(useEffect).mockImplementationOnce(callback => { effect = callback; });
     vi.mocked(useRef).mockReturnValueOnce(saveButton).mockReturnValueOnce(cancelled);
     vi.mocked(useState)
-      .mockReturnValueOnce([draft, (next: string) => { draft = next; }])
+      .mockReturnValueOnce([edit, (next: typeof edit) => { edit = next; }])
       .mockReturnValueOnce([error, (next: string) => { error = next; }])
       .mockReturnValueOnce([saved, (next: boolean) => { saved = next; }]);
-    const [, input, save, feedback] = CommitField({ label: "Base URL", value, commit }).props.children as
-      [VNode, VNode, VNode | false, VNode | false];
+    const [, input, save, feedback, conflict, load] = CommitField({ label: "Base URL", value, commit }).props.children as
+      [VNode, VNode, VNode | false, VNode | false, VNode | false, VNode | false];
+    effect?.();
     saveButton.current = save ? button : null;
-    return { input, save: save || undefined, feedback: feedback || undefined };
+    return { input, save: save || undefined, feedback: feedback || undefined, conflict, load };
   }
 
   return {
     renderField,
+    receive(next: string) {
+      value = next;
+      return renderField();
+    },
     edit(next: string) {
       renderField().input.props.oninput({ currentTarget: { value: next } });
     },
@@ -42,7 +49,7 @@ function setup(commit: (value: string) => string | void, lang: Lang = "en") {
       const { input, save } = renderField();
       // Preact's compatibility layer maps onBlur to focusout.
       button.focus.mockImplementationOnce(() => {
-        input.props.onfocusout({ currentTarget: { value: draft }, relatedTarget: button });
+        input.props.onfocusout({ currentTarget: { value: input.props.value }, relatedTarget: button });
       });
       save!.props.onClick({ currentTarget: button });
       expect(button.focus).toHaveBeenCalled();
@@ -50,7 +57,7 @@ function setup(commit: (value: string) => string | void, lang: Lang = "en") {
     keyDown(key: string) {
       const { input } = renderField();
       const currentTarget = {
-        value: draft,
+        value: input.props.value,
         blur: () => input.props.onfocusout({ currentTarget, relatedTarget: null }),
       };
       input.props.onKeyDown({ key, currentTarget, stopPropagation: vi.fn() });
@@ -124,4 +131,35 @@ it.each([
   const field = setup(vi.fn(), lang);
   field.edit("changed");
   expect(field.renderField().save?.props.children).toBe(label);
+});
+
+it("keeps the draft across saved updates and writes it only when explicitly saved", () => {
+  const commit = vi.fn();
+  const field = setup(commit);
+  field.edit("my draft");
+  const { input, save, conflict } = field.receive("new saved value");
+  expect(input.props.value).toBe("my draft");
+  expect(save?.props.children).toBe("Save draft");
+  expect(conflict && conflict.props.role).toBe("status");
+  input.props.onfocusout({ currentTarget: { value: "my draft" }, relatedTarget: null });
+  field.keyDown("Enter");
+  expect(commit).not.toHaveBeenCalled();
+  field.activateSave();
+  expect(commit).toHaveBeenCalledExactlyOnceWith("my draft");
+  expect(field.renderField().conflict).toBe(false);
+});
+
+it("loads the latest saved value without committing and follows later clean updates", () => {
+  const commit = vi.fn();
+  const field = setup(commit);
+  expect(field.receive("clean update").input.props.value).toBe("clean update");
+  field.edit("my draft");
+  field.receive("first conflict");
+  const { load } = field.receive("latest conflict");
+  expect(load && load.props.children).toBe("Load latest value");
+  if (load) load.props.onClick();
+  expect(field.renderField().input.props.value).toBe("latest conflict");
+  expect(field.renderField().conflict).toBe(false);
+  expect(field.receive("another update").input.props.value).toBe("another update");
+  expect(commit).not.toHaveBeenCalled();
 });
