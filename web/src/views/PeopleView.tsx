@@ -144,20 +144,31 @@ export function PeopleView({ people, peopleVersion }: PeopleViewProps) {
 
   // --- Selection + detail --------------------------------------------------
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [detail, setDetail] = useState<PersonDetail | null>(null);
+  const [loadedDetail, setDetail] = useState<PersonDetail | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const detailRequest = useRef(0);
+  // Never show, edit or delete a record other than the selected one, including
+  // on the render that happens before the selection effect clears the old one.
+  const detail = loadedDetail?.person.id === selectedId ? loadedDetail : null;
 
+  // Only the latest request may apply its result or error.
   function loadDetail(id: string) {
+    const request = ++detailRequest.current;
     setDetailError(null);
     getPerson(id)
-      .then((d) => setDetail(d))
-      .catch((err) => setDetailError(err instanceof Error ? err.message : String(err)));
+      .then((d) => {
+        if (request === detailRequest.current) setDetail(d);
+      })
+      .catch((err) => {
+        if (request === detailRequest.current) setDetailError(err instanceof Error ? err.message : String(err));
+      });
   }
 
   // Switching the selection: clear the old detail so a stale person doesn't
   // flash while the new one loads.
   useEffect(() => {
     if (!selectedId) {
+      detailRequest.current++;
       setDetail(null);
       setDetailError(null);
       return;
