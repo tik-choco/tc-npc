@@ -752,6 +752,24 @@ pub struct VrcConfig {
     pub chatbox: bool,
     #[serde(default = "default_osc_address")]
     pub osc_address: String,
+    /// Transparency label put in front of every chatbox line the AI speaks
+    /// for itself, so other people in the instance can tell it is an AI.
+    /// Wording only: a blank value falls back to the default rather than
+    /// turning the label off (see `npc_core::osc`).
+    #[serde(default = "default_ai_label")]
+    pub ai_label: String,
+    /// Label for machine translations of the user's own words
+    /// (`translation.chatbox`). Same fallback rule as `ai_label`.
+    #[serde(default = "default_translation_label")]
+    pub translation_label: String,
+}
+
+fn default_ai_label() -> String {
+    crate::osc::DEFAULT_AI_LABEL.to_string()
+}
+
+fn default_translation_label() -> String {
+    crate::osc::DEFAULT_TRANSLATION_LABEL.to_string()
 }
 
 impl Default for VrcConfig {
@@ -759,6 +777,8 @@ impl Default for VrcConfig {
         Self {
             chatbox: false,
             osc_address: default_osc_address(),
+            ai_label: default_ai_label(),
+            translation_label: default_translation_label(),
         }
     }
 }
@@ -1945,6 +1965,21 @@ mod tests {
         assert!(config.talk.affect.forced_closure);
         assert!(Config::default().talk.affect.enabled);
         assert!(Config::default().talk.affect.forced_closure);
+    }
+
+    #[test]
+    fn ai_labels_default_on_for_new_and_old_configs() {
+        assert_eq!(Config::default().vrc.ai_label, "🤖 AI");
+        assert_eq!(Config::default().vrc.translation_label, "🤖 AI translation");
+        // A config.json written before the labels existed, and one that
+        // blanks them, both still resolve to a non-empty label.
+        let old: Config = serde_json::from_str(r#"{"vrc": {"chatbox": true}}"#).unwrap();
+        assert_eq!(old.vrc.ai_label, "🤖 AI");
+        let blank: Config = serde_json::from_str(r#"{"vrc": {"ai_label": ""}}"#).unwrap();
+        assert_eq!(
+            crate::osc::compose_labeled(&blank.vrc.ai_label, crate::osc::DEFAULT_AI_LABEL, "hi"),
+            "🤖 AI hi"
+        );
     }
 
     #[test]

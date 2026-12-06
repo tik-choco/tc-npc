@@ -71,6 +71,9 @@ pub struct TranslationEngine {
     provider_id: String,
     /// `vrc.osc_address` — where chatbox subtitles go.
     osc_address: String,
+    /// `vrc.ai_label` / `vrc.translation_label`, hot-reloaded with the
+    /// translation settings (wording only; see `npc_core::osc`).
+    labels: RwLock<(String, String)>,
     /// Hot-reloaded from `npc:config`; everything else above is fixed for the
     /// process lifetime, matching how the other modules treat connection
     /// settings.
@@ -100,6 +103,7 @@ impl TranslationEngine {
             model,
             provider_id,
             osc_address: config.vrc.osc_address.clone(),
+            labels: RwLock::new((config.vrc.ai_label.clone(), config.vrc.translation_label.clone())),
             settings: RwLock::new(config.translation.clone()),
             user_history: Mutex::new(Vec::new()),
             agent_history: Mutex::new(Vec::new()),
@@ -138,6 +142,7 @@ impl TranslationEngine {
     /// still need a restart, as everywhere else in this app.
     pub fn update_settings(&self, config: &Config) {
         *self.settings.write().unwrap() = config.translation.clone();
+        *self.labels.write().unwrap() = (config.vrc.ai_label.clone(), config.vrc.translation_label.clone());
     }
 
     /// Translate one utterance into every configured target language,
@@ -206,6 +211,10 @@ impl TranslationEngine {
                         let mut results = results.lock().unwrap();
                         results.insert(lang.to_string(), translated.clone());
                         compose_chatbox(text, langs, &results)
+                    };
+                    let chatbox = {
+                        let labels = self.labels.read().unwrap();
+                        label_chatbox(source, &labels.0, &labels.1, &chatbox)
                     };
                     let addr = self.osc_address.clone();
                     tokio::task::spawn_blocking(move || npc_core::osc::send_chatbox(&addr, &chatbox));
@@ -319,9 +328,47 @@ fn compose_chatbox(original: &str, langs: &[String], results: &HashMap<String, S
     lines.join("\n")
 }
 
+/// Put the AI transparency label in front of a chatbox entry.
+///
+/// Every translation is model-generated, so none goes out unlabeled, but the
+/// two sources differ in what the reader is looking at:
+/// - `Source::Agent`: the NPC's own reply — the AI speaking, `ai_label`.
+/// - `Source::User`: the person's own words, machine-translated — a narrower
+///   `translation_label`, so it isn't read as an AI character talking.
+fn label_chatbox(source: Source, ai_label: &str, translation_label: &str, chatbox: &str) -> String {
+    match source {
+        Source::Agent => npc_core::osc::compose_labeled(ai_label, npc_core::osc::DEFAULT_AI_LABEL, chatbox),
+        Source::User => npc_core::osc::compose_labeled(
+            translation_label,
+            npc_core::osc::DEFAULT_TRANSLATION_LABEL,
+            chatbox,
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chatbox_entries_are_labeled_by_source() {
+        assert_eq!(
+            label_chatbox(Source::Agent, "", "", "hello\n你好"),
+            "🤖 AI\nhello\n你好"
+        );
+        assert_eq!(
+            label_chatbox(Source::User, "", "", "こんにちは\nhello"),
+            "🤖 AI translation\nこんにちは\nhello"
+        );
+    }
+
+    #[test]
+    fn long_chatbox_entry_keeps_its_label_within_the_limit() {
+        let body = "訳".repeat(400);
+        let out = label_chatbox(Source::Agent, "", "", &body);
+        assert!(out.starts_with("🤖 AI "));
+        assert!(out.encode_utf16().count() <= 144);
+    }
 
     fn settings() -> TranslationConfig {
         TranslationConfig {

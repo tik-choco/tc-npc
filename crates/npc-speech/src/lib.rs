@@ -538,6 +538,8 @@ async fn transcribe_and_publish(ctx: &ModuleCtx, shared: &Arc<Shared>, wav_bytes
     );
 
     if cfg.vrc.chatbox {
+        // Heard speech is the human's own words (an STT transcript), not AI
+        // output, so it is sent as-is without the AI label.
         let addr = cfg.vrc.osc_address.clone();
         let text = text.to_string();
         tokio::task::spawn_blocking(move || osc::send_chatbox(&addr, &text));
@@ -660,9 +662,15 @@ async fn speak_reply(
         }
 
         if cfg.vrc.chatbox {
+            // The synthesized voice is the AI speaking: label every line so
+            // people in the instance can tell (late joiners included, which a
+            // one-time notice at session start would miss).
             let addr = cfg.vrc.osc_address.clone();
+            let label = cfg.vrc.ai_label.clone();
             let text = text.clone();
-            tokio::task::spawn_blocking(move || osc::send_chatbox(&addr, &text));
+            tokio::task::spawn_blocking(move || {
+                osc::send_chatbox_labeled(&addr, &label, osc::DEFAULT_AI_LABEL, &text)
+            });
         }
         shared.send_playback(PlaybackCmd::Enqueue(wav));
     }
@@ -917,7 +925,8 @@ async fn handle_priority_tts(
                 return;
             }
             if cfg.vrc.chatbox {
-                osc::send_chatbox(&cfg.vrc.osc_address, &text);
+                // Synthesized announcement: same AI label as spoken replies.
+                osc::send_chatbox_labeled(&cfg.vrc.osc_address, &cfg.vrc.ai_label, osc::DEFAULT_AI_LABEL, &text);
             }
 
             let bgm = if !bgm_file.is_empty() {

@@ -156,7 +156,9 @@
   },
   "vrc": {
     "chatbox": false,
-    "osc_address": "127.0.0.1:9000"
+    "osc_address": "127.0.0.1:9000",
+    "ai_label": "🤖 AI",
+    "translation_label": "🤖 AI translation"
   },
   "scheduler": {
     "enabled": false,

@@ -222,6 +222,10 @@ export interface VisionSection {
 export interface VrcSection {
   chatbox?: boolean;
   osc_address?: string;
+  /** Wording of the AI label put before AI-spoken chatbox lines. Blank falls back to the default; it cannot turn the label off. */
+  ai_label?: string;
+  /** Wording of the label for machine translations of the user's own words. Same fallback. */
+  translation_label?: string;
 }
 
 /** Sections whose only UI-relevant knob is the module on/off switch. */

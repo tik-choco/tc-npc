@@ -389,6 +389,32 @@ Like npc-scheduler, npc-translate is always spawned and re-reads
 languages can be switched from the web UI without a restart; the LLM
 connection (`api.*`) is still startup-only.
 
+### AI label on the VRChat chatbox
+
+People in the same VRChat instance can't tell from the chatbox or from a
+synthesized voice that an AI produced the line, so everything the AI generates
+and sends to the chatbox carries a short label in front (default `🤖 AI`). This
+is a transparency aid, not legal advice; whether and how a particular use needs
+disclosure is for the operator to decide.
+
+- **On by default, wording only is configurable.** `vrc.ai_label` and
+  `vrc.translation_label` change the text (any language); a blank value falls
+  back to the default. There is no setting that sends AI text unlabeled.
+- **Per message, not per session.** The label is part of each chatbox line, so
+  someone who joins mid-conversation still sees it, and no extra "I am an AI"
+  message is sent. It appears wherever the chatbox is used (`vrc.chatbox` for
+  spoken replies and announcements, `translation.chatbox` for translations);
+  with both off, nothing is sent to the chatbox and nothing is labeled.
+- **Length.** The chatbox holds 144 characters. The label is always kept and
+  the body is truncated to fit (a custom label is capped at 32 characters).
+- **Different kinds of line.** The AI speaking for itself (spoken replies,
+  announcements, translations of the NPC's own replies) uses `ai_label`.
+  A translation of the user's own words is model-generated text, so it is
+  labeled too, but with the narrower `translation_label`
+  (`🤖 AI translation`) so it isn't read as an AI character talking. Heard
+  speech (the transcript of what a person said) is that person's own text and
+  is sent as-is.
+
 ## Characters
 
 `npc_core::character` stores character sheets as JSON files under

@@ -343,6 +343,20 @@ export function SettingsView() {
                   placeholder="127.0.0.1:9000"
                   onCommit={(v) => patchSection<VrcSection>("vrc", { osc_address: v })}
                 />
+                <TextField
+                  label={t("settings.vrc.aiLabel")}
+                  tooltip={t("settings.vrc.aiLabel.tooltip")}
+                  value={vrc.ai_label ?? ""}
+                  placeholder="🤖 AI"
+                  onCommit={(v) => patchSection<VrcSection>("vrc", { ai_label: v })}
+                />
+                <TextField
+                  label={t("settings.vrc.translationLabel")}
+                  tooltip={t("settings.vrc.translationLabel.tooltip")}
+                  value={vrc.translation_label ?? ""}
+                  placeholder="🤖 AI translation"
+                  onCommit={(v) => patchSection<VrcSection>("vrc", { translation_label: v })}
+                />
               </div>
 
               <div class="settings-card">
