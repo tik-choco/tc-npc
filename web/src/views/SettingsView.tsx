@@ -357,6 +357,12 @@ export function SettingsView() {
                   placeholder="🤖 AI translation"
                   onCommit={(v) => patchSection<VrcSection>("vrc", { translation_label: v })}
                 />
+                <ToggleField
+                  label={t("settings.vrc.voiceAiNotice")}
+                  tooltip={t("settings.vrc.voiceAiNotice.tooltip")}
+                  checked={tts.ai_notice ?? true}
+                  onChange={(v) => patchSection<SpeechEndpointSection>("tts", { ai_notice: v })}
+                />
               </div>
 
               <div class="settings-card">

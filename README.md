@@ -181,6 +181,33 @@ store, set `TC_NPC_CA_BUNDLE` to a PEM bundle path, or `TC_NPC_INSECURE_TLS=1`
 as a last resort. This is the fix for an LLM probe failing with
 `invalid peer certificate: UnknownIssuer`.
 
+## Using it around other people
+
+In places like a VRChat instance, the chatbox text and the synthesized voice
+reach everyone there, and they may not know they are hearing an AI. Before
+using it in a public instance, let the other people know it is an AI. Some
+places require by law that people are told they are interacting with an AI
+(for example, the EU AI Act).
+
+- **AI label on the chatbox**: when the AI's lines go to the chatbox
+  (`vrc.chatbox`, `translation.chatbox`), each line starts with `🤖 AI`. You
+  can change the wording in Settings ("AI label wording", `vrc.ai_label`), but
+  you can't remove the label.
+- **AI notice by voice**: when speaking with text to speech, it says "This is
+  an AI voice." before the first line and again after 10 minutes or more
+  without speaking (`tts.ai_notice`, on by default). While lines are sent to
+  the chatbox it is skipped, because each chatbox line already has the AI
+  label. Turn it off only if you use it alone, or if the avatar's name or look
+  already makes it clear to people nearby that it is an AI.
+- **Records about people**: person records (`memory.people`, on by default)
+  automatically store facts about other people from names mentioned in
+  conversation and, if screen person detection (`vision.person_detection`) is
+  on, from how people look on screen. Records are saved locally in
+  `~/.tc-npc/people/`, and the conversation is sent to your configured LLM
+  endpoint to extract them. You can review and delete records in the People
+  tab. To stop recording other people, set `memory.people.enabled` to
+  `false`. If you do keep records, tell the people involved.
+
 ## Troubleshooting
 
 ### Web UI port is already in use

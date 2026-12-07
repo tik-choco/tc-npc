@@ -40,7 +40,7 @@ mod wavio;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc as std_mpsc, Arc, Mutex, RwLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use npc_core::config::{Config, SpeechConfig};
@@ -164,6 +164,10 @@ struct Shared {
     /// this cache; nothing in the server today does that without also
     /// changing `active_id`, but it is a real edge the cache does not cover.
     active_character: RwLock<Option<Arc<Character>>>,
+    /// When a synthesized line was last queued for playback (`None` before
+    /// the first one). Decides when the spoken AI notice is due again — see
+    /// [`voice_ai_notice_due`].
+    last_spoken: Mutex<Option<Instant>>,
 }
 
 impl Shared {
@@ -183,6 +187,10 @@ impl Shared {
             // Re-enabling TTS must only speak new replies.
             self.cancel_current_speech();
         }
+    }
+
+    fn mark_spoken(&self) {
+        *self.last_spoken.lock().unwrap() = Some(Instant::now());
     }
 
     fn send_playback(&self, cmd: PlaybackCmd) {
@@ -262,6 +270,7 @@ impl Module for SpeechModule {
             // the right voice instead of needing a config_updated to arrive
             // first.
             active_character: RwLock::new(load_active_character(&ctx.data_dir, &ctx.config)),
+            last_spoken: Mutex::new(None),
         });
 
         let suspend = Arc::new(SuspendState {
@@ -627,6 +636,11 @@ async fn speak_reply(
     content: String,
     my_gen: u64,
 ) {
+    // Decided once per reply, so the notice comes before its first sentence
+    // and never in the middle of it.
+    let last_spoken = *shared.last_spoken.lock().unwrap();
+    let mut notice = voice_ai_notice_due(&cfg, last_spoken, Instant::now())
+        .then(|| voice_ai_notice_text(&cfg.language, &content));
     for sentence in split_sentences(&content) {
         if !cfg.tts.enabled || !shared.config().tts.enabled {
             return;
@@ -634,6 +648,16 @@ async fn speak_reply(
         if shared.speech_generation.load(Ordering::SeqCst) != my_gen {
             tracing::debug!("npc-speech: reply superseded/cancelled, stopping mid-reply");
             return;
+        }
+
+        if let Some(notice) = notice.take() {
+            if let Some(wav) = synthesize_tts(&cfg, notice, character.as_deref()).await {
+                if !shared.config().tts.enabled || shared.speech_generation.load(Ordering::SeqCst) != my_gen {
+                    return;
+                }
+                shared.send_playback(PlaybackCmd::Enqueue(wav));
+                shared.mark_spoken();
+            }
         }
 
         // Truncated per sentence, not on the whole reply up front: a single
@@ -673,6 +697,7 @@ async fn speak_reply(
             });
         }
         shared.send_playback(PlaybackCmd::Enqueue(wav));
+        shared.mark_spoken();
     }
 }
 
@@ -885,6 +910,8 @@ async fn handle_priority_tts(
         return;
     }
     let mut items: Vec<Vec<u8>> = Vec::new();
+    // Whether any synthesized voice (not just the chime) made it into `items`.
+    let mut voiced = false;
 
     if !chime_file.is_empty() {
         // A `chime_file`/`bgm_file` is a reference into the sound library
@@ -914,6 +941,23 @@ async fn handle_priority_tts(
         // Reading/mixing the chime can outlive a settings save.
         if !shared.config().tts.enabled {
             return;
+        }
+        // Announcements are the AI's voice too: the spoken AI notice goes
+        // after the chime and before the announcement itself.
+        let last_spoken = *shared.last_spoken.lock().unwrap();
+        if voice_ai_notice_due(cfg, last_spoken, Instant::now()) {
+            let notice = voice_ai_notice_text(&cfg.language, &content);
+            if let Some(wav) = synthesize_tts(cfg, notice, character.as_deref()).await {
+                match mix_off_thread(wav, volume, None).await {
+                    Ok(mixed) => {
+                        items.push(mixed);
+                        voiced = true;
+                    }
+                    Err(err) => {
+                        tracing::warn!(error = %err, "npc-speech: failed to mix AI notice, skipping");
+                    }
+                }
+            }
         }
         // Not split into sentences: these are short, deliberate one-shot
         // announcements (scheduler chimes, `agent:interrupt` "tts"), not a
@@ -950,7 +994,10 @@ async fn handle_priority_tts(
             };
 
             match mix_off_thread(wav, volume, bgm).await {
-                Ok(mixed) => items.push(mixed),
+                Ok(mixed) => {
+                    items.push(mixed);
+                    voiced = true;
+                }
                 Err(err) => {
                     tracing::warn!(error = %err, "npc-speech: failed to mix tts announcement, skipping");
                 }
@@ -960,6 +1007,51 @@ async fn handle_priority_tts(
 
     if !items.is_empty() && shared.config().tts.enabled {
         shared.send_playback(PlaybackCmd::Priority(items));
+        if voiced {
+            shared.mark_spoken();
+        }
+    }
+}
+
+/// Silence after which the next spoken line starts with the AI notice again,
+/// so people who arrived in the meantime hear it too.
+const VOICE_AI_NOTICE_GAP: Duration = Duration::from_secs(10 * 60);
+
+/// Whether the next spoken line should be preceded by the spoken AI notice:
+/// TTS is on, `tts.ai_notice` is on, the chatbox is not already labeling
+/// every line, and nothing has been spoken yet or not for
+/// [`VOICE_AI_NOTICE_GAP`].
+fn voice_ai_notice_due(cfg: &Config, last_spoken: Option<Instant>, now: Instant) -> bool {
+    if !cfg.tts.enabled || !cfg.tts.ai_notice || cfg.vrc.chatbox {
+        return false;
+    }
+    match last_spoken {
+        None => true,
+        Some(at) => now.saturating_duration_since(at) >= VOICE_AI_NOTICE_GAP,
+    }
+}
+
+/// The spoken AI notice, in `language` (`ja`/`en`/`zh`). With `auto` (or
+/// anything else) it follows the script of `sample`, the line about to be
+/// spoken: kana means Japanese, other CJK ideographs mean Chinese, and
+/// everything else gets English.
+fn voice_ai_notice_text(language: &str, sample: &str) -> &'static str {
+    const JA: &str = "これは AI の音声です。";
+    const EN: &str = "This is an AI voice.";
+    const ZH: &str = "这是 AI 语音。";
+    match language.trim().to_ascii_lowercase().as_str() {
+        "ja" => JA,
+        "en" => EN,
+        "zh" => ZH,
+        _ => {
+            if sample.chars().any(|c| matches!(c, '\u{3040}'..='\u{30ff}')) {
+                JA
+            } else if sample.chars().any(|c| matches!(c, '\u{4e00}'..='\u{9fff}')) {
+                ZH
+            } else {
+                EN
+            }
+        }
     }
 }
 
@@ -1164,8 +1256,49 @@ mod tests {
             playback_tx: Mutex::new(None),
             speech_generation: AtomicU64::new(0),
             active_character: RwLock::new(None),
+            last_spoken: Mutex::new(None),
         });
         (ctx, shared)
+    }
+
+    #[test]
+    fn voice_ai_notice_is_on_by_default_and_repeats_after_a_long_silence() {
+        let mut cfg: Config =
+            serde_json::from_value(serde_json::json!({ "tts": { "enabled": true } })).unwrap();
+        assert!(cfg.tts.ai_notice, "the spoken AI notice must default to on");
+        let now = Instant::now();
+        assert!(voice_ai_notice_due(&cfg, None, now), "first spoken line");
+        let just_now = now.checked_sub(Duration::from_secs(30)).unwrap_or(now);
+        assert!(!voice_ai_notice_due(&cfg, Some(just_now), now), "mid-conversation");
+        if let Some(long_ago) = now.checked_sub(VOICE_AI_NOTICE_GAP) {
+            assert!(voice_ai_notice_due(&cfg, Some(long_ago), now), "after a long silence");
+        }
+
+        cfg.vrc.chatbox = true;
+        assert!(!voice_ai_notice_due(&cfg, None, now), "chatbox lines already carry the label");
+        cfg.vrc.chatbox = false;
+        cfg.tts.ai_notice = false;
+        assert!(!voice_ai_notice_due(&cfg, None, now));
+        cfg.tts.ai_notice = true;
+        cfg.tts.enabled = false;
+        assert!(!voice_ai_notice_due(&cfg, None, now));
+    }
+
+    #[test]
+    fn voice_ai_notice_follows_the_language() {
+        assert_eq!(voice_ai_notice_text("ja", "hello"), "これは AI の音声です。");
+        assert_eq!(voice_ai_notice_text("en", "こんにちは"), "This is an AI voice.");
+        assert_eq!(voice_ai_notice_text("zh", "hello"), "这是 AI 语音。");
+        assert_eq!(voice_ai_notice_text("auto", "こんにちは、元気？"), "これは AI の音声です。");
+        assert_eq!(voice_ai_notice_text("auto", "你好"), "这是 AI 语音。");
+        assert_eq!(voice_ai_notice_text("", "Hello!"), "This is an AI voice.");
+    }
+
+    #[test]
+    fn default_config_labels_ai_chatbox_lines() {
+        let cfg = Config::default();
+        let line = osc::compose_labeled(&cfg.vrc.ai_label, osc::DEFAULT_AI_LABEL, "こんにちは");
+        assert_eq!(line, "🤖 AI こんにちは");
     }
 
     fn set_tts_enabled(shared: &Shared, enabled: bool) {

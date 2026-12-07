@@ -46,6 +46,7 @@
     "voice": "alloy",
     "speed": 1,
     "max_len": 200,
+    "ai_notice": true,
     "model_ref": {
       "provider_id": "default",
       "model": "speech-model"

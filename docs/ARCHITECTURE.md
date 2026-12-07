@@ -402,9 +402,17 @@ disclosure is for the operator to decide.
   back to the default. There is no setting that sends AI text unlabeled.
 - **Per message, not per session.** The label is part of each chatbox line, so
   someone who joins mid-conversation still sees it, and no extra "I am an AI"
-  message is sent. It appears wherever the chatbox is used (`vrc.chatbox` for
-  spoken replies and announcements, `translation.chatbox` for translations);
-  with both off, nothing is sent to the chatbox and nothing is labeled.
+  message is sent to the chatbox. It appears wherever the chatbox is used
+  (`vrc.chatbox` for spoken replies and announcements, `translation.chatbox`
+  for translations); with both off, nothing is sent to the chatbox and
+  nothing is labeled.
+- **Voice without the chatbox.** When TTS speaks while `vrc.chatbox` is off,
+  nothing on screen says the voice is an AI, so npc-speech says a short notice
+  ("This is an AI voice.", in `language`, or matched to the reply's script
+  when `auto`) before the first spoken line and again after 10 minutes without
+  speaking. This applies to chat replies and announcements alike
+  (`tts.ai_notice`, on by default; meant to be turned off only when listeners
+  can already tell it is an AI).
 - **Length.** The chatbox holds 144 characters. The label is always kept and
   the body is truncated to fit (a custom label is capped at 32 characters).
 - **Different kinds of line.** The AI speaking for itself (spoken replies,

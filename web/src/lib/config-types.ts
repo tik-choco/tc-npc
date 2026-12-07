@@ -148,6 +148,8 @@ export interface SpeechEndpointSection {
   api_key?: string;
   model?: string;
   voice?: string;
+  /** TTS only: speak "this is an AI voice" before the first line. Default on. */
+  ai_notice?: boolean;
   /** Unset follows default_ref. */
   model_ref?: ModelRef;
   reasoning_effort?: string;

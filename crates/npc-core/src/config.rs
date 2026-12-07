@@ -242,6 +242,14 @@ pub struct TtsConfig {
     pub speed: f32,
     #[serde(default = "default_tts_max_len")]
     pub max_len: u32,
+    /// Speak a short "this is an AI voice" notice before the first spoken
+    /// line, and again after a long silence, so people who only hear the
+    /// voice can tell it is an AI. Skipped while `vrc.chatbox` is on, because
+    /// every chatbox line already carries the AI label. Turn it off only when
+    /// listeners can already tell it is an AI (you use it alone, or the
+    /// avatar's name or look says so).
+    #[serde(default = "default_true")]
+    pub ai_notice: bool,
     /// Unset inherits default_ref. Invalid assignments are preserved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_ref: Option<ModelRef>,
@@ -259,6 +267,7 @@ impl Default for TtsConfig {
             voice: default_tts_voice(),
             speed: default_speed(),
             max_len: default_tts_max_len(),
+            ai_notice: true,
             model_ref: None,
             preset_id: String::new(),
         }
